@@ -108,7 +108,7 @@ export const TABS: readonly Tab[] = [
         [keys('Mod+,'), 'Zoom out one level.'],
         [keys('Mod+Alt+N'), 'Add to Inbox: a new item at the top of your Inbox, zoomed into, to type it. Shift+Enter goes on into its note. The + at the top right does the same.'],
         ['Outline sidebar', 'Click any item to zoom straight to it.'],
-        ['☆ left of the page title', 'Star the page you are on, like WorkFlowy: it is listed under Starred at the top of the sidebar, on every synced device. The ≡ menu does the same for any node (on a phone, long-press its bullet); click the gold star in the sidebar to unstar.'],
+        ['☆ left of the page title', 'Star the page you are on, like WorkFlowy: it is listed under Starred at the top of the sidebar, on every synced device. The ≡ menu does the same for any node (on a phone, long-press its bullet). To unstar, click the gold star by the page title or use the ≡ menu.'],
       ),
       h('Done items, headings and colors'),
       table(

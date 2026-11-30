@@ -122,25 +122,18 @@ function StarredList() {
   );
 }
 
-/** A starred node: click to go there; the star unstars it. */
+/** A starred node: the whole row, star included, goes there. Unstar from the page title or the ≡ menu, so a stray click on the star can't drop it from the list. */
 function StarredItem(props: { id: string; active: boolean }) {
-  const { engine } = useOutline();
   const node = useNode(() => props.id);
   const title = () => plainText(node()?.content ?? '').trim() || 'Untitled';
   return (
     <Show when={node()}>
-      <li class={['group flex items-center rounded pr-1', props.active ? 'bg-active font-medium' : 'text-muted']}>
-        <button
-          type="button"
-          onClick={() => engine.execute({ type: 'toggleStar', id: props.id, starred: false })}
-          class="star-on flex h-7 w-6 shrink-0 items-center justify-center rounded hover:text-ink"
-          aria-label={`Unstar ${title()}`}
-          title="Unstar"
-        >
-          <StarIcon filled size={13} />
-        </button>
-        <a href={appPath(`/n/${props.id}`)} noscroll class="min-w-0 flex-1 truncate rounded px-1 py-1 hover:bg-hover" title={title()} data-testid="starred-item">
-          {title()}
+      <li class={['rounded', props.active ? 'bg-active font-medium' : 'text-muted']}>
+        <a href={appPath(`/n/${props.id}`)} noscroll class="flex items-center rounded pr-1 hover:bg-hover" title={title()} data-testid="starred-item">
+          <span class="star-on flex h-7 w-6 shrink-0 items-center justify-center">
+            <StarIcon filled size={13} />
+          </span>
+          <span class="min-w-0 flex-1 truncate px-1 py-1">{title()}</span>
         </a>
       </li>
     </Show>
