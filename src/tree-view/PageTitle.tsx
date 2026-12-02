@@ -63,7 +63,8 @@ export function PageTitle(props: { root: Node }) {
                 onMouseDown={(e) => {
                   if (e.target.closest('a')) return;
                   e.preventDefault();
-                  if (!taskCheckboxAt(e.target)) ui.focusNode(props.root.id, { kind: 'end' }, 'note');
+                  // The caret goes where you clicked, as in a row's note; the end of a long note would scroll the page to it.
+                  if (!taskCheckboxAt(e.target)) ui.focusNode(props.root.id, { kind: 'point', x: e.clientX, y: e.clientY }, 'note');
                 }}
                 onClick={(e) => {
                   const box = taskCheckboxAt(e.target);

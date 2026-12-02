@@ -193,6 +193,23 @@ test("clicking into a zoomed page's note moves nothing", async ({ page }) => {
   await expectPageNoteStill(page, (li) => li.click());
 });
 
+test("clicking high up in a page's long note puts the caret there and doesn't scroll to the note's end", async ({ page }) => {
+  await page.evaluate(() => {
+    const { engine } = (window as any).__aletheia;
+    const note = Array.from({ length: 60 }, (_, i) => `- note line ${i}`).join('\n');
+    engine.execute({ type: 'createNode', id: 'long', parentId: null, at: 'first', content: 'Long page', note });
+  });
+  await row(page, 'Long page').getByRole('link', { name: 'Zoom in' }).click();
+  await expect(title(page).locator('.page-title')).toHaveText('Long page');
+  // Until the zoom animation ends it takes the clicks, and Playwright would scroll to find the line.
+  await expect(page.locator('html')).not.toHaveAttribute('data-zoom');
+  // The note runs well past the bottom of the window; its end is out of sight.
+  await title(page).locator('.prose-note li', { hasText: /^note line 3$/ }).click();
+  await expect(page.locator('.ProseMirror[data-editor=note]')).toBeFocused();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.evaluate(() => [scrollY, document.getSelection()?.anchorNode?.textContent])).toEqual([0, 'note line 3']);
+});
+
 test('zooming in and out animates, and not when the system asks for reduced motion', async ({ page }) => {
   // Each zoom marks the page with its direction while the view transition runs.
   const directions = () => page.evaluate(() => (window as any).__zooms as string[]);
