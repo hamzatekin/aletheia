@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectPageNoteStill, focused, gotoHome, longPress, nodeByText, outline, row, syncOn } from './helpers';
+import { expectPageNoteStill, focused, gotoHome, longPress, nodeByText, onTallHiddenNote, outline, row, syncOn } from './helpers';
 
 // A phone: touch screen, no hover, no Tab key.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -348,4 +348,16 @@ test('a back arrow beside the breadcrumbs goes up a level, stays in the top bar 
 test("tapping into a zoomed page's note moves nothing", async ({ page }) => {
   await gotoHome(page);
   await expectPageNoteStill(page, (li) => li.tap());
+});
+
+test('tapping an item under the open hidden note you leave keeps it where you tapped', async ({ page }) => {
+  // TanStack takes a Mac with a touch screen (as this browser is on a Mac) for an iPad and holds its scroll
+  // corrections while a finger is down; an Android phone says it is Linux.
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'Linux armv8l' }));
+  await gotoHome(page, { collapsedNotes: true });
+  const before = await onTallHiddenNote(page, 40);
+  await row(page, 'Beta').locator('.node-content').tap();
+  await expect.poll(() => focused(page)).toBe('Beta:content');
+  await expect(row(page, 'Alpha').locator('.note-card')).toHaveCount(0);
+  expect(await row(page, 'Beta').evaluate((el) => el.getBoundingClientRect().top)).toBe(before);
 });

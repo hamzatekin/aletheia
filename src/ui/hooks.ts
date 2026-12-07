@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onSettled, type Accessor } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, type Accessor } from 'solid-js';
 import { isWide } from './media';
 
 /** A counter that goes up every `ms`; read it where a label must stay right ("synced 2 min ago"). */
@@ -59,4 +59,27 @@ export function useKeyboardInset(): Accessor<number> {
     };
   });
   return inset;
+}
+
+/**
+ * Keeps something in the page while it animates out: true while `open`, and after `open` turns false until the
+ * animation `leave` starts has ended (`leave` returns none to go at once). It turns true with `open`, in the same
+ * update, so an editor inside can take focus during the tap that opened it (phones open the keyboard only then).
+ */
+export function usePresence(open: Accessor<boolean>, leave: () => Animation | undefined): Accessor<boolean> {
+  const [lingers, setLingers] = createSignal(false);
+  const isOpen = createMemo(open);
+  createEffect(isOpen, (now, was) => {
+    if (now) return void setLingers(true);
+    const anim = was ? leave() : undefined;
+    if (!anim) return void setLingers(false);
+    let live = true;
+    anim.finished.then(() => live && setLingers(false), () => {});
+    // Opening again cancels it, back to full size (the effect re-runs, so this runs first).
+    return () => {
+      live = false;
+      anim.cancel();
+    };
+  });
+  return () => isOpen() || lingers();
 }

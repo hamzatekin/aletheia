@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { edit, focused, gotoHome, reloadApp, row } from './helpers';
+import { edit, focused, gotoHome, onTallHiddenNote, reloadApp, row } from './helpers';
 
 // An item and its note read as one block (Bear, Logseq): no box around the
 // note, the arrows go through it, and an item with no name takes its note's
@@ -124,6 +124,46 @@ test('clicking between an item and its hidden note keeps the item highlighted an
   await reloadApp(page);
   await edit(page, 'Alpha');
   expect(await alpha(page).locator('.note-card').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+});
+
+test('pressing an item under the open hidden note you leave: nothing moves while you press, and the item stays put as the note slides shut', async ({ page }) => {
+  await gotoHome(page, { collapsedNotes: true });
+  const before = await onTallHiddenNote(page, 40);
+  const beta = row(page, 'Beta');
+  const top = () => beta.evaluate((el) => el.getBoundingClientRect().top);
+  const box = (await beta.locator('.node-content').boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + box.height / 2);
+  await page.mouse.down();
+  // The note waits for the press to end: it hasn't started closing, and Beta is still under the pointer.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await alpha(page).locator('.note-card').evaluate((el) => el.getAnimations().length)).toBe(0);
+  expect(await top()).toBe(before);
+  await page.mouse.up();
+  await expect.poll(() => focused(page)).toBe('Beta:content');
+  await expect(alpha(page).getByTestId('note-marker')).toBeVisible();
+  await expect(alpha(page).locator('.note-card')).toHaveCount(0);
+  // The page scrolled up by the note's height instead of Beta moving.
+  expect(await top()).toBe(before);
+});
+
+test('near the top, where the page can\'t scroll up far enough, the note you leave slides shut and the item you clicked glides up to it', async ({ page }) => {
+  await gotoHome(page, { collapsedNotes: true });
+  await onTallHiddenNote(page, 0);
+  // Slowed down, so the slide is still under way when the test looks at it.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Animation.enable');
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.1 });
+  await row(page, 'Beta').locator('.node-content').click();
+  await expect.poll(() => focused(page)).toBe('Beta:content');
+  expect(await alpha(page).locator('.note-card').evaluate((el) => el.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => k.height)))).toEqual([[expect.stringMatching(/^\d+(\.\d+)?px$/), '0px']]);
+  await expect(alpha(page).locator('.note-card')).toHaveCount(0, { timeout: 5000 });
+  const [alphaBottom, betaTop, scrollY] = await page.evaluate(() => [
+    document.querySelector('[data-node-id="alpha"]')!.getBoundingClientRect().bottom,
+    document.querySelector('[data-node-id="beta"]')!.getBoundingClientRect().top,
+    window.scrollY,
+  ]);
+  expect(betaTop).toBe(alphaBottom);
+  expect(scrollY).toBe(0);
 });
 
 test('an item with no name takes its note\'s first line when the caret leaves it', async ({ page }) => {

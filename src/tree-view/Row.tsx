@@ -1,4 +1,4 @@
-import { createMemo, createSignal, Match, Repeat, Show, Switch } from 'solid-js';
+import { createMemo, Match, Repeat, Show, Switch } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { renderBlock, renderInline } from '@/editor/render';
 import { NodeEditor } from '@/editor/NodeEditor';
@@ -12,6 +12,7 @@ import { Bullet } from './Bullet';
 import { CollapseToggle } from './CollapseToggle';
 import { NodeMenu } from './NodeMenu';
 import { useCoarsePointer } from '@/ui/media';
+import { usePresence } from '@/ui/hooks';
 import { useOutline } from './outline-context';
 import { useHasChildren, useNode } from './use-outline';
 import { useRowDnd } from './use-dnd';
@@ -41,8 +42,8 @@ export function Row(props: Props) {
   const menuOpen = useUiStore(ui, (s) => s.menu === props.id);
   // A collapsed note is hidden, with a mark at the right, and shows while you're on its item.
   const noteFolded = useNotePrefs((s) => isNoteCollapsed(s, props.id));
-  // Pressing elsewhere on the item you're on leaves it until the press ends; it stays highlighted, with its note shown, meanwhile.
-  const [noteHeld, setNoteHeld] = createSignal(false);
+  // A press on an item's text leaves the item you're on only when it ends: that item stays highlighted, with its note shown, meanwhile.
+  const noteHeld = useUiStore(ui, (s) => s.noteHold === props.id);
   const indicator = useUiStore(ui, (s) => (s.dropIndicator?.targetId === props.id ? s.dropIndicator : null));
   const coarse = useCoarsePointer();
   const inboxDates = useSettings(settings, (s) => s.inboxDates);
@@ -63,6 +64,13 @@ export function Row(props: Props) {
     const n = node();
     return n !== undefined && n.note !== '' && noteFolded() && focusField() === null && !noteHeld();
   };
+  // A note shows only while you're on its item, unless it is kept open (Dynalist's "hide notes"). It slides shut when it goes.
+  const noteOpen = () => {
+    const n = node();
+    return n !== undefined && (focusField() === 'note' || (n.note !== '' && !noteCollapsed()));
+  };
+  let noteEl: HTMLDivElement | undefined;
+  const notePresent = usePresence(noteOpen, () => slideShut(noteEl));
   // Inbox items can show when they were added (off by default): their name is whatever was typed first.
   const added = () => {
     const n = node();
@@ -118,13 +126,14 @@ export function Row(props: Props) {
     }
     const { focus } = ui.getState();
     if (focus) {
-      // Without the hold, the item's hidden note would close here and open again on release.
-      if (focus.id === id) setNoteHeld(true);
+      // Without the hold, the hidden note of the item you're on would close here: on another item, what you're pressing
+      // would move under the pointer; on this one, its note would close and open again on release.
+      ui.holdNote(focus.id);
       session.flush();
       ui.blur();
     }
     ui.setSelection(null);
-    const release = () => setNoteHeld(false);
+    const release = () => ui.holdNote(null);
     window.addEventListener(
       'mouseup',
       (up: MouseEvent) => {
@@ -133,7 +142,8 @@ export function Row(props: Props) {
         const dragged = Math.hypot(up.clientX - point.x, up.clientY - point.y) > 3;
         if (dragged && sel && !sel.isCollapsed && rowEl?.contains(sel.anchorNode)) {
           // Text was selected: keep it, and the note it may be in, until the next press.
-          window.addEventListener('mousedown', release, { once: true, capture: true });
+          if (focus?.id === id) window.addEventListener('mousedown', release, { once: true, capture: true });
+          else release();
           return;
         }
         ui.focusNode(id, point, field);
@@ -335,9 +345,8 @@ export function Row(props: Props) {
                 </div>
               </Match>
             </Switch>
-            {/* A note shows only while you're on its item, unless it is kept open (Dynalist's "hide notes"). */}
-            <Show when={focusField() === 'note' || (n().note !== '' && !noteCollapsed())}>
-              <NoteCard reveal={noteFolded() && n().note !== ''}>
+            <Show when={notePresent()}>
+              <NoteCard ref={(el) => (noteEl = el)} reveal={noteFolded() && n().note !== ''}>
                 {/* The same caret while reading and editing, so nothing appears or moves on click. */}
                 <Show when={n().note !== ''}>
                   <button
@@ -384,9 +393,26 @@ export function Row(props: Props) {
 }
 
 /** The note under an item's text. A hidden note slides open when you get on its item. */
-function NoteCard(props: { reveal: boolean; children?: JSX.Element }) {
+function NoteCard(props: { reveal: boolean; ref: (el: HTMLDivElement) => void; children?: JSX.Element }) {
   // Decided once, from the first value: hiding or showing the note from its ▾ while on it doesn't replay the slide.
   let first: boolean | undefined;
   const slide = createMemo(() => (first ??= props.reveal));
-  return <div class={['note-card relative flow-root', { 'note-reveal': slide() }]}>{props.children}</div>;
+  return (
+    <div ref={props.ref} class={['note-card relative flow-root', { 'note-reveal': slide() }]}>
+      {props.children}
+    </div>
+  );
+}
+
+/** Slides a note shut the way a hidden one slides open, so the rows under it move up gradually. None with reduced motion. */
+function slideShut(el: HTMLElement | undefined): Animation | undefined {
+  if (!el?.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+  const clip = { overflow: 'clip' };
+  return el.animate(
+    [
+      { ...clip, height: `${el.offsetHeight}px`, marginBottom: getComputedStyle(el).marginBottom },
+      { ...clip, height: '0px', marginBottom: '0px', opacity: 0 },
+    ],
+    { duration: 160, easing: 'ease-out', fill: 'forwards' },
+  );
 }

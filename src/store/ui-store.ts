@@ -60,6 +60,8 @@ interface UiState {
   dragging: string | null;
   /** Id of the node whose grip menu is open, if any. */
   menu: string | null;
+  /** The item you were on while a press on an item's text is under way: its note stays open until the press ends. */
+  noteHold: string | null;
   focusNode(id: string, caret?: Caret, field?: Field): void;
   blur(): void;
   setSelection(selection: Selection | null): void;
@@ -71,6 +73,7 @@ interface UiState {
   setHelpOpen(open: boolean): void;
   setSettingsOpen(open: boolean): void;
   setMenu(id: string | null): void;
+  holdNote(id: string | null): void;
 }
 
 /** The store plus its actions as direct methods, for callers outside components. */
@@ -86,6 +89,7 @@ export interface UiStore extends StoreApi<UiState> {
   setHelpOpen(open: boolean): void;
   setSettingsOpen(open: boolean): void;
   setMenu(id: string | null): void;
+  holdNote(id: string | null): void;
 }
 
 export function createUiStore(): UiStore {
@@ -100,6 +104,7 @@ export function createUiStore(): UiStore {
     dropIndicator: null,
     dragging: null,
     menu: null,
+    noteHold: null,
     focusNode: (id, caret = { kind: 'end' }, field = 'content') => {
       // A row edited during a search stays on screen even when it stops matching.
       const { filter } = get();
@@ -121,6 +126,7 @@ export function createUiStore(): UiStore {
     setHelpOpen: (helpOpen) => set({ helpOpen }),
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     setMenu: (menu) => set({ menu }),
+    holdNote: (noteHold) => set({ noteHold }),
   }));
   return Object.assign(store, {
     focusNode: (id: string, caret?: Caret, field?: Field) => store.getState().focusNode(id, caret, field),
@@ -134,6 +140,7 @@ export function createUiStore(): UiStore {
     setHelpOpen: (open: boolean) => store.getState().setHelpOpen(open),
     setSettingsOpen: (open: boolean) => store.getState().setSettingsOpen(open),
     setMenu: (id: string | null) => store.getState().setMenu(id),
+    holdNote: (id: string | null) => store.getState().holdNote(id),
   });
 }
 

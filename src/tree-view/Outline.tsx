@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js';
 import { useLocation } from '@solidjs/router';
 import { wasTraversal } from '@/app/routing';
 import { createWindowVirtualizer, defaultRangeExtractor, type Range } from '@/ui/virtual';
@@ -97,6 +97,30 @@ export function Outline(props: Props) {
         instance.setOptions({ ...instance.options, scrollMargin: scrollMargin() });
         instance.scrollToIndex(index, { align: 'center' });
       } else window.scrollTo(0, 0);
+    },
+  );
+
+  // The row you last pressed stays under the pointer while you're on it (or on no row): when a row above it shrinks,
+  // as a note there slides shut because you left its item, the page scrolls up by as much, as far as it can, instead
+  // of the rows below moving up. A row above that grows still pushes it down, as before. Rows above the screen keep
+  // TanStack's own rule.
+  const [pressed, setPressed] = createSignal<string | null>(null);
+  onSettled(() => {
+    const press = (e: PointerEvent) => setPressed(e.target instanceof Element ? (e.target.closest('[data-node-id]')?.getAttribute('data-node-id') ?? null) : null);
+    window.addEventListener('pointerdown', press, true);
+    return () => window.removeEventListener('pointerdown', press, true);
+  });
+  const focusedId = useUiStore(ui, (s) => s.focus?.id ?? null);
+  const anchor = createMemo(() => {
+    const id = pressed();
+    const on = focusedId();
+    return id !== null && (on === null || on === id) ? rows().findIndex((r) => r.id === id) : -1;
+  });
+  createEffect(
+    () => ({ at: anchor(), instance: virtualizer.instance }),
+    ({ at, instance }) => {
+      instance.shouldAdjustScrollPositionOnItemSizeChange =
+        at < 0 ? undefined : (item, delta, v) => (delta < 0 && item.index < at) || item.end <= (v.scrollOffset ?? 0);
     },
   );
 

@@ -176,3 +176,25 @@ export async function expectPageNoteStill(page: Page, open: (lastItem: Locator) 
   await expect(page.locator('.ProseMirror[data-editor=note]')).toBeFocused();
   expect(await layout('.ProseMirror[data-editor=note]')).toEqual(before);
 }
+
+/**
+ * `pad` items, then Alpha with a hidden note taller than the screen, then Beta. You're on Alpha, so its note is
+ * open, and Beta is scrolled to 400px down the screen (as far as the page goes). Returns Beta's top.
+ */
+export async function onTallHiddenNote(page: Page, pad: number): Promise<number> {
+  await page.evaluate(({ pad, note }) => {
+    const { engine, ui } = (window as any).__aletheia;
+    engine.execute({ type: 'createNode', id: 'beta', parentId: null, at: 'first', content: 'Beta' });
+    engine.execute({ type: 'createNode', id: 'alpha', parentId: null, at: 'first', content: 'Alpha', note });
+    for (let i = 0; i < pad; i++) engine.execute({ type: 'createNode', id: `pad${i}`, parentId: null, at: 'first', content: `Pad ${i}` });
+    ui.focusNode('alpha');
+  }, { pad, note: Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n\n') });
+  const card = row(page, 'Alpha').locator('.note-card');
+  await expect(card).toHaveCount(1);
+  await card.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  return row(page, 'Beta').evaluate(async (el) => {
+    window.scrollBy(0, el.getBoundingClientRect().top - 400);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return el.getBoundingClientRect().top;
+  });
+}
