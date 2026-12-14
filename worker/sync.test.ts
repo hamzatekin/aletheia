@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEngine, type Engine } from '@/commands';
 import { newId, type Node } from '@/model';
 import { MemoryRepository } from '@/persistence';
@@ -18,6 +18,9 @@ beforeEach(() => {
   resetSchemaCache();
   db = sqliteD1();
   maxSpaces = '1';
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** fetch() that goes straight into the Worker's handler. */
@@ -100,13 +103,17 @@ describe('sync server', () => {
   });
 
   it('pulls change times from a clock that runs ahead back to the server time', async () => {
+    // The server's clock is set by hand: on the real one, both pushes can land in the same millisecond.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const server = 1_700_000_000_000;
+    vi.setSystemTime(server);
     await call('POST', 'space', KEY_A);
-    const future = Date.now() + 3_600_000;
-    await call('POST', 'push', KEY_A, { nodes: [wire('n', { content: 'fast clock', t: { ...NO_TIMES, content: future } })] });
+    await call('POST', 'push', KEY_A, { nodes: [wire('n', { content: 'fast clock', t: { ...NO_TIMES, content: server + 3_600_000 } })] });
     const pulled = (await (await call('GET', 'pull?since=0', KEY_A)).json()) as PullResponse;
-    expect(pulled.nodes[0]!.t.content).toBeLessThanOrEqual(Date.now() + MAX_FUTURE_MS);
-    // So a later edit from a correct clock still wins.
-    await call('POST', 'push', KEY_A, { nodes: [wire('n', { content: 'later', t: { ...NO_TIMES, content: Date.now() + MAX_FUTURE_MS + 1000 } })] });
+    expect(pulled.nodes[0]!.t.content).toBe(server + MAX_FUTURE_MS);
+    // So an edit from a correct clock wins once the server's time has passed the capped time.
+    vi.setSystemTime(server + MAX_FUTURE_MS + 1000);
+    await call('POST', 'push', KEY_A, { nodes: [wire('n', { content: 'later', t: { ...NO_TIMES, content: Date.now() } })] });
     const again = (await (await call('GET', 'pull?since=0', KEY_A)).json()) as PullResponse;
     expect(again.nodes[0]!.content).toBe('later');
   });
