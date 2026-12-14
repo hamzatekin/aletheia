@@ -12,7 +12,7 @@ const rows = (page: import('@playwright/test').Page) =>
   );
 
 test('Ctrl+F filters the page to matches and the parents that lead to them', async ({ page }) => {
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(page.getByTestId('filter-input')).toBeFocused();
   await page.keyboard.type('drag');
   await expect.poll(() => rows(page)).toEqual(['Projects', 'Write the outliner', 'Drag and drop']);
@@ -41,7 +41,7 @@ test('a match hides its children until opened; toggling does not change the outl
 });
 
 test('Enter edits the first match, and edited rows stay while the search is on', async ({ page }) => {
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await page.keyboard.type('juggle');
   await page.keyboard.press('Enter');
   await expect.poll(() => focused(page)).toBe('Learn to juggle:content');
@@ -56,7 +56,7 @@ test('Enter edits the first match, and edited rows stay while the search is on',
 });
 
 test('zooming leaves the search', async ({ page }) => {
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await page.keyboard.type('drag');
   await row(page, 'Write the outliner').locator('a[aria-label="Zoom in"]').click();
   await expect(page.locator('h1')).toHaveText('Write the outliner');

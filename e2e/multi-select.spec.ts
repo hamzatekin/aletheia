@@ -22,7 +22,7 @@ test('Shift+click selects a range of nodes; Ctrl+C copies them as indented text'
   // Every visible row between the two: Write the outliner, its 4 children, Reading list.
   await expect(selected(page)).toHaveCount(6);
 
-  await page.keyboard.press('Control+c');
+  await page.keyboard.press('ControlOrMeta+c');
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toBe(
     [
@@ -42,12 +42,12 @@ test('copied nodes paste back as nested nodes, into an empty node or below a sel
   await gotoHome(page);
   await edit(page, 'Write the outliner');
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+c');
+  await page.keyboard.press('ControlOrMeta+c');
 
   // Below a selection: the copy lands right after the selected node, selected.
   await edit(page, 'Learn to juggle');
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+v');
+  await page.keyboard.press('ControlOrMeta+v');
   await expect
     .poll(() => outline(page, 'Someday'))
     .toEqual([
@@ -62,7 +62,7 @@ test('copied nodes paste back as nested nodes, into an empty node or below a sel
   await edit(page, 'Plant a tree');
   await setCaret(page, 'end');
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Control+v');
+  await page.keyboard.press('ControlOrMeta+v');
   await expect.poll(() => outline(page, 'Someday')).toHaveLength(4);
   const last = (await outline(page, 'Someday'))[3];
   expect(last).toEqual(['Write the outliner', ['Data model and commands', 'Rendering and zoom', 'Editor and keyboard', 'Drag and drop']]);
@@ -73,10 +73,10 @@ test('Ctrl+X cuts the selection and undo brings it back', async ({ page }) => {
   await edit(page, 'Learn to juggle');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Shift+ArrowDown');
-  await page.keyboard.press('Control+x');
+  await page.keyboard.press('ControlOrMeta+x');
   await expect.poll(() => outline(page, 'Someday')).toEqual([]);
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('- Learn to juggle\n- Plant a tree');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => outline(page, 'Someday')).toEqual(['Learn to juggle', 'Plant a tree']);
 });
 
@@ -89,9 +89,9 @@ test('Shift+Down at the end of a node selects nodes; Ctrl+A twice selects everyt
   await expect(selected(page)).toHaveCount(2);
 
   await edit(page, 'Plant a tree');
-  await page.keyboard.press('Control+a'); // the text
+  await page.keyboard.press('ControlOrMeta+a'); // the text
   await expect(page.locator('.ProseMirror')).toHaveCount(1);
-  await page.keyboard.press('Control+a'); // every node
+  await page.keyboard.press('ControlOrMeta+a'); // every node
   await expect(page.locator('.ProseMirror')).toHaveCount(0);
   const rows = Number(await page.getAttribute('[data-testid=outline]', 'data-row-count'));
   await expect(selected(page)).toHaveCount(rows);
@@ -192,7 +192,7 @@ test('dragging inside one row selects its text without editing it, and Ctrl+C co
   const text = await page.evaluate(() => document.getSelection()!.toString());
   expect(text.length).toBeGreaterThan(3);
   expect('Data model and commands'.startsWith(text)).toBe(true);
-  await page.keyboard.press('Control+c');
+  await page.keyboard.press('ControlOrMeta+c');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 
   // A plain click still starts editing, and a double-click selects a word.

@@ -21,22 +21,22 @@ const openSettings = async (page: Page) => {
 
 test('Ctrl+Enter completes the row being edited, Ctrl+O hides done rows and the caret moves on', async ({ page }) => {
   await edit(page, 'Learn to juggle');
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
   await expect(row(page, 'Learn to juggle')).toHaveAttribute('data-done', 'true');
   expect(await field(page, 'Learn to juggle', 'completedAt')).toBeGreaterThan(0);
   await expect(row(page, 'Learn to juggle').locator('.row-text .node-content:not(.ProseMirror)')).toHaveCSS('text-decoration-line', 'line-through');
 
   // Again: not done.
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
   await expect(row(page, 'Learn to juggle')).not.toHaveAttribute('data-done');
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
 
-  await page.keyboard.press('Control+o');
+  await page.keyboard.press('ControlOrMeta+o');
   await expect(row(page, 'Learn to juggle')).toHaveCount(0);
   await expect(row(page, 'Plant a tree')).toBeVisible();
   // Completing the row being edited while done rows are hidden moves the caret to the next one.
   await edit(page, 'Rendering and zoom');
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
   await expect(row(page, 'Rendering and zoom')).toHaveCount(0);
   await expect(page.locator('[data-focused=content]')).toContainText('Editor and keyboard');
 
@@ -61,11 +61,11 @@ test('the node menu completes a row, and with rows selected Ctrl+Enter completes
   await edit(page, 'Data model and commands');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Shift+ArrowDown');
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
   await expect(row(page, 'Data model and commands')).toHaveAttribute('data-done', 'true');
   await expect(row(page, 'Rendering and zoom')).toHaveAttribute('data-done', 'true');
   // All selected are done: Ctrl+Enter marks them not done.
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
   await expect(row(page, 'Data model and commands')).not.toHaveAttribute('data-done');
   await expect(row(page, 'Rendering and zoom')).not.toHaveAttribute('data-done');
 });

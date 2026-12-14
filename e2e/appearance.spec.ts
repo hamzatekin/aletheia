@@ -22,7 +22,7 @@ test('outline sidebar zooms into a node and can be hidden', async ({ page }) => 
   await sidebar.getByRole('link', { name: 'Projects' }).click();
   await expect(page).toHaveURL(/\/n\//);
   await expect(page.locator('h1.page-title')).toHaveText('Projects');
-  await page.keyboard.press('Control+\\');
+  await page.keyboard.press('ControlOrMeta+\\');
   await expect(sidebar).toBeHidden();
   await page.getByRole('button', { name: 'Show outline' }).click();
   await expect(sidebar).toBeVisible();

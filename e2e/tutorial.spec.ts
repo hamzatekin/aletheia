@@ -16,6 +16,6 @@ test('the ? button opens the tutorial with tabs, Escape closes it', async ({ pag
 
 test('Ctrl+/ opens it while editing', async ({ page }) => {
   await edit(page, 'Plant a tree');
-  await page.keyboard.press('Control+/');
+  await page.keyboard.press('ControlOrMeta+/');
   await expect(page.getByTestId('tutorial')).toBeVisible();
 });

@@ -170,7 +170,7 @@ test('an item with no name takes its note\'s first line when the caret leaves it
   await gotoHome(page);
   await alphaBeta(page);
   await edit(page, 'Alpha');
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Shift+Enter');
   await expect.poll(() => focused(page)).toBe(':note');

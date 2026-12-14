@@ -123,12 +123,12 @@ test('a zoomed page with a long note and many items shows rows all down the scre
 
 test('Ctrl+. zooms into the focused node and Ctrl+, zooms out', async ({ page }) => {
   await edit(page, 'Reading list');
-  await page.keyboard.press('Control+.');
+  await page.keyboard.press('ControlOrMeta+.');
   await expect(title(page)).toHaveText('Reading list');
   expect(await focused(page)).toBe('Reading list:content');
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await expect(title(page)).toHaveText('Projects');
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await expect(page).toHaveURL('/');
 });
 
@@ -172,9 +172,9 @@ test('the top-bar button and Ctrl+Shift+. collapse and expand everything on the 
   await expect(page.locator('[data-node-id]', { hasText: 'Drag and drop' })).toHaveCount(1);
 
   // Collapsing a nested node first still expands everything below it again.
-  await page.keyboard.press('Control+Shift+Period');
+  await page.keyboard.press('ControlOrMeta+Shift+Period');
   await expect(toggle).toHaveAttribute('aria-label', 'Expand all');
-  await page.keyboard.press('Control+Shift+Period');
+  await page.keyboard.press('ControlOrMeta+Shift+Period');
   await expect(page.locator('[data-node-id]', { hasText: 'Drag and drop' })).toHaveCount(1);
 });
 

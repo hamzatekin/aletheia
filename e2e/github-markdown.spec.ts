@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { focused, gotoHome, nodeByText, row } from './helpers';
+import { focused, gotoHome, lineStart, nodeByText, row } from './helpers';
 
 test.beforeEach(async ({ page }) => gotoHome(page));
 
@@ -89,7 +89,7 @@ test('editing inside a list or a table keeps the rest of it as written', async (
 /** Clicks into the table's first header cell and waits for the editor to take the caret there. */
 async function clickFirstHeader(page: Page, { start = false } = {}): Promise<void> {
   await page.locator('.ProseMirror[data-editor=note] th').first().click();
-  if (start) await page.keyboard.press('Home');
+  if (start) await lineStart(page);
   await expect
     .poll(() =>
       page.evaluate(() => {

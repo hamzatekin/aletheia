@@ -76,7 +76,7 @@ test('on a computer the + at the top and Ctrl+Alt+N add an Inbox item and zoom i
   // The shortcut works while editing another line too.
   await page.goto('/');
   await edit(page, 'Projects');
-  await page.keyboard.press('Control+Alt+n');
+  await page.keyboard.press('ControlOrMeta+Alt+n');
   await inNewItem(page);
   await page.keyboard.type('Renew passport');
   await page.keyboard.press('Escape');

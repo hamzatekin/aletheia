@@ -23,7 +23,7 @@ test('an import lands as one new item at the top of Home, named after the file',
   const title = await importOpml(page, '<opml version="2.0"><body><outline text="one" /><outline text="two" /></body></opml>', 'notes.opml');
   expect(title).toMatch(/^Imported from notes\.opml, \d{1,2} [A-Z][a-z]{2} \d{4}$/);
   expect(await outline(page)).toEqual([[title, ['one', 'two']], ...before]);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => outline(page)).toEqual(before);
 });
 

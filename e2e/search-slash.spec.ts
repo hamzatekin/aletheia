@@ -4,7 +4,7 @@ import { edit, focused, gotoHome, nodeByText, outline } from './helpers';
 test.beforeEach(async ({ page }) => gotoHome(page));
 
 test('Ctrl+K search zooms to the parent and focuses the hit', async ({ page }) => {
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('ControlOrMeta+k');
   await page.getByTestId('search-palette').getByRole('textbox').fill('drag drop');
   await expect(page.locator('[data-testid=search-hit]')).toHaveCount(1);
   await expect(page.locator('[data-testid=search-hit]').first()).toContainText('Projects › Write the outliner');
@@ -16,7 +16,7 @@ test('Ctrl+K search zooms to the parent and focuses the hit', async ({ page }) =
 test('search follows edits and Escape closes the palette', async ({ page }) => {
   await edit(page, 'Plant a tree');
   await page.keyboard.type(' xylophone');
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('ControlOrMeta+k');
   await page.getByTestId('search-palette').getByRole('textbox').fill('xylo');
   await expect(page.locator('[data-testid=search-hit]')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -74,7 +74,7 @@ test('multi-line paste creates nested nodes as one undo step', async ({ page }) 
     document.querySelector('.ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   });
   await expect.poll(() => outline(page, 'Someday')).toEqual(['Learn to juggle', ['alpha', ['alpha child']], 'beta', 'Plant a tree']);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => outline(page, 'Someday')).toEqual(['Learn to juggle', 'Plant a tree']);
 });
 

@@ -99,6 +99,11 @@ export async function edit(page: Page, text: string): Promise<void> {
   await expect(page.locator('.ProseMirror')).toBeFocused();
 }
 
+/** Move the caret to the start of the line: Home, or Cmd+Left on a Mac, where Home doesn't move it. */
+export async function lineStart(page: Page): Promise<void> {
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home');
+}
+
 /** Put the caret at a ProseMirror position (1 = start of the text). */
 export function setCaret(page: Page, pos: number | 'start' | 'end'): Promise<void> {
   return page.evaluate((pos) => {

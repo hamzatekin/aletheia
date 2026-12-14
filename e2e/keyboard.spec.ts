@@ -111,11 +111,11 @@ test('Ctrl+Z and Ctrl+Y undo and redo typing in a note, and the caret stays in t
   await edit(page, 'Plant a tree');
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('in spring');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(note).toBe('');
   await expect(page.locator('.ProseMirror[data-editor=note]')).toHaveText('');
   expect(await focused(page)).toBe('Plant a tree:note');
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+y');
   await expect.poll(note).toBe('in spring');
   await expect(page.locator('.ProseMirror[data-editor=note]')).toHaveText('in spring');
   expect(await focused(page)).toBe('Plant a tree:note');
@@ -125,11 +125,11 @@ test('Ctrl+Z and Ctrl+Y undo and redo typing in a note, and the caret stays in t
   const raw = page.locator('textarea[data-editor=note]');
   await expect(raw).toBeFocused();
   await page.keyboard.type(' soon');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(note).toBe('in spring');
   await expect(raw).toHaveValue('in spring');
   await expect(raw).toBeFocused();
-  await page.keyboard.press('Control+Shift+z');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect.poll(note).toBe('in spring soon');
   await expect(raw).toHaveValue('in spring soon');
   await expect(raw).toBeFocused();
@@ -138,9 +138,9 @@ test('Ctrl+Z and Ctrl+Y undo and redo typing in a note, and the caret stays in t
 test('Ctrl+Up/Down collapse and expand; Alt+Shift+Up/Down move among siblings', async ({ page }) => {
   await edit(page, 'Projects');
   const before = await rowCount(page);
-  await page.keyboard.press('Control+ArrowUp');
+  await page.keyboard.press('ControlOrMeta+ArrowUp');
   await expect.poll(() => rowCount(page)).toBe(before - 8);
-  await page.keyboard.press('Control+ArrowDown');
+  await page.keyboard.press('ControlOrMeta+ArrowDown');
   await expect.poll(() => rowCount(page)).toBe(before);
   await page.keyboard.press('Alt+Shift+ArrowDown');
   await expect.poll(async () => (await outline(page)).map((s) => (typeof s === 'string' ? s : s[0]))).toEqual([
@@ -159,13 +159,13 @@ test('Ctrl+Up/Down collapse and expand; Alt+Shift+Up/Down move among siblings', 
 test('undo and redo work while editing, including typed text', async ({ page }) => {
   await edit(page, 'Plant a tree');
   await page.keyboard.type(' today');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => editorText(page)).toBe('Plant a tree');
-  await page.keyboard.press('Control+Shift+z');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect.poll(() => editorText(page)).toBe('Plant a tree today');
   await page.keyboard.press('Tab');
   await expect.poll(() => outline(page, 'Someday')).toEqual([['Learn to juggle', ['Plant a tree today']]]);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => outline(page, 'Someday')).toEqual(['Learn to juggle', 'Plant a tree today']);
 });
 
@@ -177,7 +177,7 @@ test('Escape selects the row; Shift+Down extends; Tab, Backspace and undo act on
   await expect(page.locator('[data-node-id][data-selected]')).toHaveCount(2);
   await page.keyboard.press('Backspace');
   await expect.poll(() => outline(page, 'Someday')).toEqual([]);
-  await page.keyboard.press('Control+z'); // undo in selection mode keeps selection mode
+  await page.keyboard.press('ControlOrMeta+z'); // undo in selection mode keeps selection mode
   await expect.poll(() => outline(page, 'Someday')).toEqual(['Learn to juggle', 'Plant a tree']);
   await expect(page.locator('.ProseMirror')).toHaveCount(0);
   await expect(page.locator('[data-node-id][data-selected]')).toHaveCount(1);

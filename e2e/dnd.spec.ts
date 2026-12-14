@@ -17,8 +17,8 @@ test('dragging a bullet reorders, nests, and is undoable', async ({ page }) => {
     'Reading list',
   ]);
 
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => outline(page, 'Someday')).toEqual(['Learn to juggle', 'Plant a tree']);
   await expect.poll(async () => (await outline(page)).length).toBe(3);
 });

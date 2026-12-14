@@ -43,7 +43,7 @@ test('the node menu stars a node, and undo takes it back', async ({ page }) => {
   await page.getByTestId('node-menu-star').click();
   if ((await page.getByTestId('outline-sidebar').count()) === 0) await page.getByRole('button', { name: 'Show outline' }).click();
   await expect(page.getByTestId('starred-item')).toHaveText(['Someday']);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId('starred-list')).toHaveCount(0);
 });
 
