@@ -342,7 +342,11 @@ html { scroll-padding-top: 4rem; }
   padding-left: 0.75rem;
   border-left: 2px solid var(--line);
 }
-.prose-note :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; margin: 0.5rem 0 0.25rem; }
+.prose-note :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; margin: 0.5rem 0 0.25rem; line-height: 1.3; }
+/* "#" is the biggest, as in Markdown; from "####" on, only the weight sets a heading apart. */
+.prose-note h1 { font-size: 1.45em; font-weight: 700; }
+.prose-note h2 { font-size: 1.25em; }
+.prose-note h3 { font-size: 1.1em; }
 /* Images fit the note. */
 .prose-note img { display: inline-block; max-width: 100%; height: auto; border-radius: 0.25rem; vertical-align: middle; }
 .prose-note img.ProseMirror-selectednode { outline: 2px solid var(--accent); }

@@ -34,6 +34,12 @@ export interface OutlinerKeymapStorage {
   handler: ((key: OutlineKey) => boolean) | null;
 }
 
+declare module '@tiptap/core' {
+  interface Storage {
+    outlinerKeymap: OutlinerKeymapStorage;
+  }
+}
+
 export const OutlinerKeymap = Extension.create<Record<string, never>, OutlinerKeymapStorage>({
   name: 'outlinerKeymap',
   priority: 1000,

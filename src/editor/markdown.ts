@@ -1,12 +1,8 @@
-import markdownIt, { type MarkdownIt, type RendererRule } from 'markdown-it';
+import markdownIt, { type MarkdownIt, type RendererRule, type Token } from 'markdown-it';
 import { taskLists } from './task-list';
 
-/**
- * Options the editors parse Markdown with (tiptap-markdown): markdown-it's
- * default preset, no raw HTML, bare links left as the text they are (so
- * editing keeps them as typed), no soft-break-to-<br>.
- */
-export const markdownOptions = { html: false, linkify: false, breaks: false } as const;
+/** What some Markdown is: a note (blocks) or an item's line (inline Markdown only). */
+export type MarkdownKind = 'note' | 'line';
 
 /** Bare links: http(s):// and e-mail addresses, but not file names like "README.md". */
 function bareLinks(m: MarkdownIt): void {
@@ -15,11 +11,26 @@ function bareLinks(m: MarkdownIt): void {
 }
 
 /**
- * Rendering: markdown-it's default (tables, strikethrough, images, code)
- * plus task lists and bare links. A node's own line takes inline Markdown only.
+ * The Markdown every reader here starts from (the renderers below, the
+ * editors in markdown-doc.ts, the block splitter in note-source.ts):
+ * markdown-it's default (tables, strikethrough, images, code) plus task
+ * lists and bare links, no raw HTML, no soft-break-to-<br>. A node's own
+ * line takes inline Markdown only.
  */
-const md: MarkdownIt = markdownIt(markdownOptions).use(taskLists).use(bareLinks);
-const mdInline: MarkdownIt = markdownIt(markdownOptions).use(bareLinks);
+export function dialect(kind: MarkdownKind): MarkdownIt {
+  const m = markdownIt({ html: false, breaks: false }).use(bareLinks);
+  // An item's line is one line of inline Markdown: every block rule but the paragraph is off.
+  return kind === 'note' ? m.use(taskLists) : m.disable(['table', 'code', 'fence', 'blockquote', 'hr', 'list', 'reference', 'html_block', 'heading', 'lheading']);
+}
+
+const md: MarkdownIt = dialect('note');
+const mdInline: MarkdownIt = dialect('line');
+
+/** markdown-it's own text helpers, and the matcher that finds the bare links shown, for writing Markdown that reads back the same (markdown-doc.ts). */
+export const { utils: markdownUtils, linkify } = md;
+
+/** An image's alt text as the renderer writes it: the plain text of the tokens between "![" and "]". */
+export const altText = (tokens: Token[]): string => md.renderer.renderInlineAsText(tokens, md.options, {});
 
 // Links open in a new tab; the editor owns clicks inside the outline.
 for (const m of [md, mdInline]) {

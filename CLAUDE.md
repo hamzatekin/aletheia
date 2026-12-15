@@ -53,7 +53,9 @@ src/store/            zustand stores: tree (nodes), ui (focus, selection, menus)
                       components read them as Solid accessors (`useUiStore` etc., over ui/store.ts)
 src/editor/           the single Tiptap editor (session.ts), keymap, Markdown dialect, slash menu, note editors
                       (notes render Markdown with task lists, images and bare links: markdown.ts,
-                      sanitized in render.ts; the note editor saves untouched blocks verbatim, note-source.ts)
+                      sanitized in render.ts; the note editor saves untouched blocks verbatim, note-source.ts;
+                      both editors read and write Markdown in markdown-doc.ts, with the renderer's markdown-it,
+                      checked against every CommonMark spec example in markdown-doc.test.ts)
 src/tree-view/        the outline page: rows, bullets, node menu, breadcrumbs, top bar, sidebars,
                       mobile toolbar, drag and drop; layout.ts has row geometry and long-press timing
 src/tree-view/actions/  everything the page does, one file per group (see index.ts)
@@ -185,7 +187,7 @@ don't.
   function, not its internals.
 - `pnpm mutate` runs StrykerJS on the pure logic listed in
   `stryker.config.mjs` (model, commands, search, import/export, the sync
-  client and the Worker's sync API). It changes the code in small ways and
+  client, the Worker's sync API and the editors' Markdown reading and writing). It changes the code in small ways and
   checks that some test fails each time. A surviving mutant is a behavior no
   test pins down. After changing code in that scope, run it and kill new
   survivors with tests. Runs are incremental (only what changed is retested,

@@ -1,17 +1,15 @@
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import { Editor, Extension } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, Selection } from '@tiptap/pm/state';
 import { GapCursor } from '@tiptap/pm/gapcursor';
-import StarterKit from '@tiptap/starter-kit';
-import { Markdown } from 'tiptap-markdown';
 import { useOutline } from '@/tree-view/outline-context';
 import { useNode } from '@/tree-view/use-outline';
-import { markdownOptions } from './markdown';
+import { insertMarkdown, setMarkdown } from './markdown-doc';
 import { takeCaretHandoff } from './caret-handoff';
 import { registerNoteFlush } from './note-flush';
-import { gapBesideTable, lineBesideTable, noteTableExtensions } from './note-table';
-import { noteTaskExtensions } from './note-tasks';
-import { NoteImage, NoteText } from './note-text';
+import { noteExtensions } from './note-extensions';
+import { gapBesideTable, lineBesideTable } from './note-table';
 import { loadedNote, noteMarkdown, type LoadedNote } from './note-source';
 import { SlashList, slashPlacement } from './SlashMenu';
 import { opensSlashMenu, slashCommands } from './slash-registry';
@@ -45,6 +43,15 @@ export function RichNoteEditor(props: { id: string }) {
   let loaded = '';
   /** The note as last loaded into the editor, so blocks left alone are saved exactly as they were. */
   let source: LoadedNote | null = null;
+  /** The document `loaded` was written from: until it changes, a save has nothing to write. */
+  let loadedDoc: PMNode | null = null;
+  /** Show `note` in the editor and remember how it reads there. */
+  const load = (editor: Editor, note: string) => {
+    setMarkdown(editor, note);
+    source = loadedNote(editor, note);
+    loaded = noteMarkdown(editor, source);
+    loadedDoc = editor.state.doc;
+  };
   const [slash, setSlashState] = createSignal<NoteSlash | null>(null, { ownedWrite: true });
   /** The same value as `slash`, readable right after a write (signals lag until the next flush). */
   let slashRef: NoteSlash | null = null;
@@ -65,6 +72,9 @@ export function RichNoteEditor(props: { id: string }) {
       const save = () => {
         if (timer) clearTimeout(timer);
         timer = null;
+        // Blur, leaving and closing each save: only the first has the work of writing the note out.
+        if (editor.state.doc === loadedDoc) return;
+        loadedDoc = editor.state.doc;
         const md = noteMarkdown(editor, source);
         if (md === loaded) return;
         loaded = md;
@@ -183,26 +193,7 @@ export function RichNoteEditor(props: { id: string }) {
       const editor = new Editor({
         element: host!,
         injectCSS: false,
-        extensions: [
-          StarterKit.configure({
-            undoRedo: false,
-            // No forced empty paragraph after a closing code block: the editor must
-            // lay out exactly like the rendered note so nothing moves on click.
-            trailingNode: false,
-            dropcursor: false,
-            // The gap cursor stays on: it lets the caret sit before or after a table with nothing beside it.
-            heading: { levels: [1, 2, 3, 4, 5, 6] },
-            link: { openOnClick: false, autolink: false, linkOnPaste: true },
-            text: false,
-          }),
-          NoteText,
-          NoteImage,
-          Markdown.configure({ ...markdownOptions, tightLists: true, transformPastedText: true, transformCopiedText: true }),
-          ...noteTableExtensions,
-          ...noteTaskExtensions,
-          NoteKeys,
-        ],
-        content: known,
+        extensions: [...noteExtensions, NoteKeys],
         editorProps: {
           ...CLEAR_OF_TOP_BAR,
           attributes: {
@@ -216,7 +207,7 @@ export function RichNoteEditor(props: { id: string }) {
             const data = event.clipboardData;
             const markdown = data ? terminalPasteMarkdown(data.getData('text/plain'), data.getData('text/html')) : null;
             if (editor.isActive('codeBlock') || markdown === null) return false;
-            editor.commands.insertContent(markdown);
+            insertMarkdown(editor, markdown);
             return true;
           },
         },
@@ -230,9 +221,8 @@ export function RichNoteEditor(props: { id: string }) {
           save();
         },
       });
+      load(editor, known);
       editorRef = editor;
-      source = loadedNote(editor, known);
-      loaded = noteMarkdown(editor, source);
       // The caret goes where the note was clicked (or where it was before a
       // mode switch), else at the end. The page never jumps to show the note:
       // at most the caret itself is scrolled into view, and only from the keyboard.
@@ -271,9 +261,7 @@ export function RichNoteEditor(props: { id: string }) {
       const editor = editorRef;
       if (!editor || stored === known) return;
       known = stored;
-      editor.commands.setContent(stored, { emitUpdate: false });
-      source = loadedNote(editor, stored);
-      loaded = noteMarkdown(editor, source);
+      load(editor, stored);
     },
   );
 

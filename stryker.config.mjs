@@ -4,8 +4,13 @@
 // The scope is the pure logic, where a unit test can pin behavior down.
 // `pnpm mutate` first fixes the Vitest runner for Vitest 5 (patches/stryker-runner.mjs),
 // which matches test names as "suite > test"; unfixed, every mutant runs zero tests and survives.
+import { availableParallelism } from 'node:os';
+
 export default {
   testRunner: 'vitest',
+  // Stryker's default (cores - 1) is 17 workers on the 18-core Mac: every core busy and loud fans.
+  // Six matches its performance cores; runs take longer but the machine stays usable.
+  concurrency: Math.min(6, availableParallelism()),
   plugins: ['@stryker-mutator/vitest-runner'],
   mutate: [
     'src/model/*.ts',
@@ -22,6 +27,7 @@ export default {
     'worker/feed.ts',
     'worker/mcp.ts',
     'src/app/pages.ts',
+    'src/editor/markdown-doc.ts',
     '!**/*.test.ts',
     '!src/model/index.ts',
     '!src/commands/index.ts',

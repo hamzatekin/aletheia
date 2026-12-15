@@ -1,9 +1,7 @@
-import type { MarkdownIt, RendererRule, StateCore, Token } from 'markdown-it';
+import type { MarkdownIt, StateCore, Token } from 'markdown-it';
 
 /** "[ ]" or "[x]" opening a list item's text, as in GitHub; an empty item ("- [ ]") counts too. */
 const MARKER = /^\[([ xX])\](?:[ \t]+|$)/;
-
-const installed = new WeakSet<MarkdownIt>();
 
 /** A bulleted item's line up to its checkbox, inside any quotes: "- ", "  * ", "> - ". */
 const ITEM_PREFIX = /^((?:[ \t]*>)*[ \t]*[-*+][ \t]+)\[([ xX])\]/;
@@ -11,16 +9,14 @@ const ITEM_PREFIX = /^((?:[ \t]*>)*[ \t]*[-*+][ \t]+)\[([ xX])\]/;
 /**
  * GitHub task lists ("- [ ] todo", "- [x] done"), rendered with the same
  * markup as Tiptap's task list (ul[data-type=taskList] > li[data-type=taskItem]
- * > label + div), so a rendered note and its editor lay out alike and the
- * editor can load the rendered HTML. Each checkbox carries the source line of
- * its item (`data-line`) so a click can tick it without opening the editor.
+ * > label + div), so a rendered note and its editor lay out alike. The tokens
+ * get types of their own ("task_list", "task_item"), which the editor reads
+ * as its checklists (markdown-doc.ts). Each checkbox carries the source line
+ * of its item (`data-line`) so a click can tick it without opening the editor.
  * As in the editor, a checklist is a bulleted list whose items are all tasks;
  * a list that mixes tasks and plain items shows its "[ ]" as text.
  */
 export function taskLists(md: MarkdownIt): void {
-  // tiptap-markdown sets its parser up again for every note it loads.
-  if (installed.has(md)) return;
-  installed.add(md);
   md.core.ruler.after('block', 'task_lists', (state: StateCore) => {
     const tokens = state.tokens;
     for (let i = 0; i < tokens.length; i++) {
@@ -29,6 +25,8 @@ export function taskLists(md: MarkdownIt): void {
       const marks = items.map((at) => (tokens[at + 1]?.type === 'paragraph_open' && tokens[at + 2]?.type === 'inline' ? MARKER.exec(tokens[at + 2]!.content) : null));
       if (marks.some((m) => m === null)) continue;
       const list = tokens[i]!;
+      list.type = 'task_list_open';
+      closing(tokens, i).type = 'task_list_close';
       list.attrSet('data-type', 'taskList');
       // The editor keeps an item's text in a paragraph even in a tight list; so does
       // this, and says the list is tight so the editor saves it without blank lines.
@@ -40,27 +38,20 @@ export function taskLists(md: MarkdownIt): void {
         inline.content = inline.content.slice(marks[k]![0].length);
         open.hidden = false;
         if (close?.type === 'paragraph_close') close.hidden = false;
+        item.type = 'task_item_open';
+        closing(tokens, at).type = 'task_item_close';
         item.attrSet('data-type', 'taskItem');
         item.attrSet('data-checked', String(checked));
-        item.meta = { task: { checked, line: item.map?.[0] ?? 0 } };
-        const end = closingItem(tokens, at);
-        if (end) end.meta = { task: true };
       });
     }
   });
 
-  const render: RendererRule = (tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options);
-  const itemOpen = md.renderer.rules.list_item_open ?? render;
-  const itemClose = md.renderer.rules.list_item_close ?? render;
-  md.renderer.rules.list_item_open = (tokens, idx, options, env, self) => {
-    const task = (tokens[idx]!.meta as { task?: { checked: boolean; line: number } } | null)?.task;
-    const html = itemOpen(tokens, idx, options, env, self);
-    if (!task) return html;
-    const checked = task.checked ? ' checked=""' : '';
-    return `${html.replace(/\n$/, '')}<label><input type="checkbox"${checked} tabindex="-1" data-line="${task.line}"></label><div>`;
+  md.renderer.rules.task_item_open = (tokens, idx, options, _env, self) => {
+    const item = tokens[idx]!;
+    const checked = item.attrGet('data-checked') === 'true' ? ' checked=""' : '';
+    return `${self.renderToken(tokens, idx, options).replace(/\n$/, '')}<label><input type="checkbox"${checked} tabindex="-1" data-line="${item.map![0]}"></label><div>`;
   };
-  md.renderer.rules.list_item_close = (tokens, idx, options, env, self) =>
-    (tokens[idx]!.meta as { task?: boolean } | null)?.task ? `</div>${itemClose(tokens, idx, options, env, self)}` : itemClose(tokens, idx, options, env, self);
+  md.renderer.rules.task_item_close = (tokens, idx, options, _env, self) => `</div>${self.renderToken(tokens, idx, options)}`;
 }
 
 /** Positions of the items directly in the list opening at `idx`. */
@@ -71,11 +62,9 @@ function listItems(tokens: Token[], idx: number): number[] {
   return items;
 }
 
-/** The token that closes the list item opening at `idx`. */
-function closingItem(tokens: Token[], idx: number): Token | undefined {
-  const level = tokens[idx]!.level;
-  for (let j = idx + 1; j < tokens.length; j++) if (tokens[j]!.level === level && tokens[j]!.type === 'list_item_close') return tokens[j];
-  return undefined;
+/** The token that closes the one opening at `idx`: the next at its level (what it holds sits deeper). */
+function closing(tokens: Token[], idx: number): Token {
+  return tokens.find((t, j) => j > idx && t.level === tokens[idx]!.level)!;
 }
 
 /** The note with the checkbox of the task item starting on `line` ticked or cleared; unchanged if that line holds none. */

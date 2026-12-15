@@ -1,20 +1,18 @@
-import { createDocument, type Editor } from '@tiptap/core';
-import markdownIt from 'markdown-it';
-import type { MarkdownStorage } from 'tiptap-markdown';
-import { markdownOptions } from './markdown';
-import { taskLists } from './task-list';
+import type { Editor } from '@tiptap/core';
+import { dialect } from './markdown';
+import { parseMarkdown, serializeBlocks, serializeMarkdown } from './markdown-doc';
 
 /**
  * The rendered note editor turns Markdown into formatted text and writes it
- * back, which rewrites what it can't hold: an image vanished, "[1]" became
- * "\[1\]", a GitHub alert or <details> lost its lines, a table its
- * alignment. So a note is saved block by block: every top-level block the
- * user didn't change keeps its source exactly, and only edited blocks are
- * written out by the editor.
+ * back in its own spelling: "* a" becomes "- a", "1)" becomes "1.", "|-|"
+ * becomes "| --- |", a line break inside a paragraph a space, a reference
+ * link an inline one. So a note is saved block by block: every top-level
+ * block the user didn't change keeps its source exactly, and only edited
+ * blocks are written out by the editor.
  */
 
-/** Same block structure as the editor sees (it parses with these options). */
-const blockParser = markdownIt(markdownOptions).use(taskLists);
+/** Same block structure as the editor sees (it reads the same dialect). */
+const blockParser = dialect('note');
 
 /** A top-level block of a note: its source lines [from, to). */
 interface SourceBlock {
@@ -85,19 +83,6 @@ function matchInOrder(a: string[], b: string[]): (number | null)[] {
   return match;
 }
 
-interface Serializer {
-  serialize(content: unknown): string;
-}
-interface Parser {
-  parse(content: string): string;
-}
-
-function storage(editor: Editor): MarkdownStorage & { serializer: Serializer; parser: Parser } {
-  return (editor.storage as unknown as { markdown: MarkdownStorage & { serializer: Serializer; parser: Parser } }).markdown;
-}
-
-const trimEnd = (md: string) => md.replace(/\s+$/, '');
-
 /** What the editor makes of a note it loaded: per source block, its Markdown after a round trip through the editor. */
 export interface LoadedNote {
   note: string;
@@ -106,19 +91,26 @@ export interface LoadedNote {
 }
 
 export function loadedNote(editor: Editor, note: string): LoadedNote {
-  const { parser, serializer } = storage(editor);
   const lines = note.split('\n');
   const blocks = sourceBlocks(note);
-  const normalized = blocks.map((b) => trimEnd(serializer.serialize(createDocument(parser.parse(lines.slice(b.from, b.to).join('\n')), editor.schema))));
+  // Each block is read on its own but written in place, as `serializeBlocks` writes the editor's: the second of two lists in a row gets "*" or ")" there.
+  const docs = blocks.map((b) => parseMarkdown(editor.schema, 'note', lines.slice(b.from, b.to).join('\n')));
+  const written = serializeBlocks(editor.schema.topNodeType.create(null, docs.flatMap((doc) => doc.children)));
+  let at = 0;
+  const normalized = docs.map((doc) => written.slice(at, (at += doc.childCount)).join('\n\n'));
   return { note, blocks, normalized };
 }
 
-/** The editor's note as Markdown, keeping the source of every block it hasn't changed since `loaded`. */
+/**
+ * The editor's note as Markdown, keeping the source of every block it hasn't
+ * changed since `loaded`, as long as the result still reads as the editor's
+ * note (a kept "* a" list followed by a new list the editor writes with "*"
+ * would merge with it).
+ */
 export function noteMarkdown(editor: Editor, loaded: LoadedNote | null): string {
-  const { serializer } = storage(editor);
-  const whole = trimEnd(storage(editor).getMarkdown());
+  const { doc } = editor.state;
+  const whole = serializeMarkdown(doc, 'note');
   if (!loaded || loaded.blocks.length === 0) return whole;
-  const current: string[] = [];
-  editor.state.doc.forEach((child) => current.push(trimEnd(serializer.serialize(editor.schema.topNodeType.create(null, child)))));
-  return keepSource(loaded.note, loaded.blocks, loaded.normalized, current) ?? whole;
+  const kept = keepSource(loaded.note, loaded.blocks, loaded.normalized, serializeBlocks(doc));
+  return kept !== null && serializeMarkdown(parseMarkdown(editor.schema, 'note', kept), 'note') === whole ? kept : whole;
 }
