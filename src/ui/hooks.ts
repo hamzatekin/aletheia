@@ -43,7 +43,10 @@ export function useEscToClose(open: Accessor<boolean>, panel: () => HTMLElement 
   });
 }
 
-/** Height of the on-screen keyboard (or anything else covering the bottom of the window). */
+/**
+ * Height of the on-screen keyboard (or anything else covering the bottom of the window). 0 on Android, where the
+ * page itself shrinks above the keyboard (`interactive-widget` in index.html).
+ */
 export function useKeyboardInset(): Accessor<number> {
   const [inset, setInset] = createSignal(0);
   onSettled(() => {

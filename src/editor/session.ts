@@ -1,5 +1,6 @@
 import { CLIP_TYPE } from '@/io/clipboard';
 import { Editor } from '@tiptap/core';
+import type { EditorView } from '@tiptap/pm/view';
 import type { Engine } from '@/commands';
 import type { Caret } from '@/store/ui-store';
 import { plainText } from './markdown';
@@ -7,14 +8,56 @@ import { getMarkdown, serializeMarkdown, setMarkdown } from './markdown-doc';
 import { lineExtensions } from './line-extensions';
 import { OutlinerKeymap, type OutlineKey, type OutlinerKeymapStorage } from './outliner-keymap';
 import { TOP_BAR_CLEARANCE_PX } from '@/tree-view/TopBar';
+import { BOTTOM_BAR_CLEARANCE_PX } from '@/tree-view/MobileToolbar';
+import { isCoarsePointer } from '@/ui/media';
 
 /** Typing is saved this long after the last keystroke (and on flush). */
 export const SAVE_DELAY_MS = 400;
 
-/** Editor props that keep the caret clear of the solid bar at the top of the window. */
-export const CLEAR_OF_TOP_BAR = {
-  scrollThreshold: { top: TOP_BAR_CLEARANCE_PX, right: 0, bottom: 0, left: 0 },
-  scrollMargin: { top: TOP_BAR_CLEARANCE_PX, right: 5, bottom: 5, left: 5 },
+/** Room kept below the caret: on touch screens the editing bar above the keyboard covers the bottom of the window. */
+const bottomClearance = () => (isCoarsePointer() ? BOTTOM_BAR_CLEARANCE_PX : 5);
+
+/** Scrolls the page down until `y` (from the top of the window) is above the keyboard and the editing bar. */
+export function scrollAboveBars(y: number): void {
+  const vv = window.visualViewport;
+  const below = y - ((vv ? vv.offsetTop + vv.height : window.innerHeight) - bottomClearance());
+  if (below > 0) window.scrollBy(0, below);
+}
+
+/**
+ * Runs `fn` once the outline has grown to fit a row that just grew, a frame later. Until then the page can be too
+ * short to scroll a row at its end above the keyboard.
+ */
+export const afterOutlineGrows = (fn: () => void): void => void requestAnimationFrame(() => requestAnimationFrame(fn));
+
+/**
+ * Editor props that keep the caret clear of the solid bar at the top of the window and, on touch screens, of the
+ * editing bar above the keyboard. The bottom is read on each scroll, so a tablet that docks a keyboard follows.
+ */
+export const CLEAR_OF_BARS = {
+  scrollThreshold: {
+    top: TOP_BAR_CLEARANCE_PX,
+    right: 0,
+    get bottom() {
+      return isCoarsePointer() ? BOTTOM_BAR_CLEARANCE_PX : 0;
+    },
+    left: 0,
+  },
+  scrollMargin: {
+    top: TOP_BAR_CLEARANCE_PX,
+    right: 5,
+    get bottom() {
+      return bottomClearance();
+    },
+    left: 5,
+  },
+  // ProseMirror scrolls first; where the page was too short for it, the rest follows once the outline has grown.
+  handleScrollToSelection: (view: EditorView) => {
+    afterOutlineGrows(() => {
+      if (!view.isDestroyed && view.hasFocus()) scrollAboveBars(view.coordsAtPos(view.state.selection.head).bottom);
+    });
+    return false;
+  },
 };
 
 /**
@@ -56,7 +99,7 @@ export class EditorSession {
       extensions: [...lineExtensions, OutlinerKeymap],
       editorProps: {
         attributes: { class: 'node-content outline-none', spellcheck: 'true' },
-        ...CLEAR_OF_TOP_BAR,
+        ...CLEAR_OF_BARS,
         handlePaste: (_view, event) => {
           const text = event.clipboardData?.getData('text/plain') ?? '';
           const json = event.clipboardData?.getData(CLIP_TYPE) || null;

@@ -8,6 +8,7 @@ import { keepCaretAcrossSwitch } from './caret-handoff';
 import { flushNote, registerNoteFlush } from './note-flush';
 import { terminalPasteMarkdown } from '@/io/terminal';
 import { useFlash } from '@/ui/hooks';
+import { afterOutlineGrows, scrollAboveBars } from './session';
 
 interface Props {
   id: string;
@@ -156,6 +157,19 @@ function RawNoteEditor(props: Props) {
   };
   createEffect(() => text(), measure);
 
+  /** After an edit: the textarea takes the new text, grown to fit, and its end stays on screen while it is typed at. */
+  const edited = (box: HTMLTextAreaElement) => {
+    current = box.value;
+    setText(current);
+    measure();
+    // Growing drops the textarea's own scroll, by which the browser had shown a new last line: show the end.
+    if (!box.value.includes('\n', box.selectionEnd)) {
+      const showEnd = () => box.isConnected && scrollAboveBars(box.getBoundingClientRect().bottom);
+      showEnd();
+      afterOutlineGrows(showEnd);
+    }
+  };
+
   // Opens on this note's text and focuses it; on leave (or another note), saves.
   // Through a memo: effects never compare, and the parent hands over the same id again whenever its node changes.
   createEffect(
@@ -234,10 +248,7 @@ function RawNoteEditor(props: Props) {
       aria-label="Note"
       placeholder="Note"
       class="prose-note row-note block w-full resize-none pr-12 font-mono overflow-hidden bg-transparent text-note outline-none placeholder:text-faint"
-      onInput={(e) => {
-        current = e.currentTarget.value;
-        setText(current);
-      }}
+      onInput={(e) => edited(e.currentTarget)}
       onPaste={(e) => {
         // Terminal output (box tables, Claude Code answers) pastes as the Markdown it was.
         const data = e.clipboardData;
@@ -246,8 +257,7 @@ function RawNoteEditor(props: Props) {
         e.preventDefault();
         const box = e.currentTarget;
         box.setRangeText(markdown, box.selectionStart, box.selectionEnd, 'end');
-        current = box.value;
-        setText(current);
+        edited(box);
       }}
       onBlur={(e) => save(props.id, e.currentTarget.value)}
       onKeyDown={onKeyDown}

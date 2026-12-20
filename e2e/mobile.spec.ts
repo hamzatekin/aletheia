@@ -361,3 +361,30 @@ test('tapping an item under the open hidden note you leave keeps it where you ta
   await expect(row(page, 'Alpha').locator('.note-card')).toHaveCount(0);
   expect(await row(page, 'Beta').evaluate((el) => el.getBoundingClientRect().top)).toBe(before);
 });
+
+test.describe('writing a long note on a phone', () => {
+  // What a phone has left above its keyboard: Android shrinks the page to it (interactive-widget=resizes-content).
+  test.use({ viewport: { width: 390, height: 500 } });
+
+  for (const raw of [false, true]) {
+    test(`keeps the line being typed above the editing bar (${raw ? 'Markdown' : 'rendered'} note)`, async ({ page }) => {
+      await page.addInitScript((raw) => localStorage.setItem('aletheia:notes', JSON.stringify({ v: 2, raw, collapsedByDefault: false })), raw);
+      await gotoHome(page);
+      // The last item, so the note grows at the end of the page.
+      await row(page, 'Plant a tree').locator('.node-content').first().tap();
+      await page.getByTestId('toolbar-note').tap();
+      await expect(page.locator('[data-editor=note]')).toBeFocused();
+      await page.keyboard.type('line 1');
+      for (let i = 2; i <= 16; i++) {
+        await page.keyboard.press('Enter');
+        await page.keyboard.type(`line ${i}`);
+        // The end of the note, where the caret is, comes clear of the bar (the page grows to fit it a frame later).
+        const past = () =>
+          page.evaluate(
+            () => document.querySelector('[data-editor=note]')!.getBoundingClientRect().bottom - document.querySelector('[data-testid=mobile-toolbar]')!.getBoundingClientRect().top,
+          );
+        await expect.poll(past, { message: `line ${i}` }).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+});

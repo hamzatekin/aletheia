@@ -14,7 +14,7 @@ import { loadedNote, noteMarkdown, type LoadedNote } from './note-source';
 import { SlashList, slashPlacement } from './SlashMenu';
 import { opensSlashMenu, slashCommands } from './slash-registry';
 import { terminalPasteMarkdown } from '@/io/terminal';
-import { CLEAR_OF_TOP_BAR, SAVE_DELAY_MS } from './session';
+import { CLEAR_OF_BARS, SAVE_DELAY_MS } from './session';
 
 /** The note's own "/" menu, open since a "/" was typed at document position `from`. */
 interface NoteSlash {
@@ -195,7 +195,7 @@ export function RichNoteEditor(props: { id: string }) {
         injectCSS: false,
         extensions: [...noteExtensions, NoteKeys],
         editorProps: {
-          ...CLEAR_OF_TOP_BAR,
+          ...CLEAR_OF_BARS,
           attributes: {
             class: 'prose-note row-note pb-0.5 text-note outline-none',
             'data-editor': 'note',

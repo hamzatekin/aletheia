@@ -8,6 +8,12 @@ import { useNode } from './use-outline';
 import { useKeyboardInset } from '@/ui/hooks';
 import { useCoarsePointer } from '@/ui/media';
 
+/**
+ * How much of the bottom of the window the editing bar covers (44 px buttons and a 1 px border), plus a little
+ * air: the line being typed scrolls up above it.
+ */
+export const BOTTOM_BAR_CLEARANCE_PX = 56;
+
 function Icon(props: { children: JSX.Element }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
