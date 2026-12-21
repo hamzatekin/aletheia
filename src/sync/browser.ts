@@ -1,4 +1,4 @@
-import { keyFromHash, type SyncService } from './service';
+import { keyFromHash, SYNC_TIMEOUT_MS, type SyncService } from './service';
 
 const POLL_MS = 30_000;
 
@@ -49,9 +49,12 @@ export function takeKeyFromLocation(): string | null {
   return key;
 }
 
-/** Let only one tab of this browser sync at a time. */
-export function tabLock(name = 'aletheia-sync'): (work: () => Promise<void>) => Promise<void> {
-  return (work) => (navigator.locks ? navigator.locks.request(name, work) : work());
+/**
+ * Let only one tab of this browser sync at a time. Gives up waiting after `ms`
+ * (a frozen tab can keep the lock); work that has started is not cut short.
+ */
+export function tabLock(name = 'aletheia-sync', ms = SYNC_TIMEOUT_MS): (work: () => Promise<void>) => Promise<void> {
+  return (work) => (navigator.locks ? navigator.locks.request(name, { signal: AbortSignal.timeout(ms) }, work) : work());
 }
 
 /** Ask for persistent storage (Chrome decides silently; installed apps get it). */

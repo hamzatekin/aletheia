@@ -5,7 +5,7 @@ import { MemoryRepository } from '@/persistence';
 import { PEER_OP, REMOTE_OP } from '@/persistence/repository';
 import { createTreeStore } from '@/store/tree-store';
 import { createClock } from './clock';
-import { httpSyncApi, keyFromHash, SyncServerError, SyncService, syncLink, type SyncApi } from './service';
+import { fetchWithTimeout, httpSyncApi, keyFromHash, SyncServerError, SyncService, syncLink, type SyncApi } from './service';
 import { NO_TIMES, type PullResponse, type PushResponse, type WireNode } from './wire';
 
 // The sync client on its own, against a scripted server. worker/sync.test.ts
@@ -154,6 +154,65 @@ describe('httpSyncApi', () => {
       vi.unstubAllGlobals();
     }
     expect(seen).toEqual(['/api/sync/space']);
+  });
+});
+
+describe('a request that never answers', () => {
+  /** Like the browser's fetch on a dead connection: settles only when its signal aborts. */
+  const deadFetch = (_url: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)));
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is given up after the time limit, keeping what the request asked for', async () => {
+    const inits: RequestInit[] = [];
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      inits.push(init);
+      return deadFetch(url, init);
+    });
+    await expect(fetchWithTimeout(20)('/x', { method: 'POST', body: 'b' })).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(inits).toEqual([{ method: 'POST', body: 'b', signal: expect.any(AbortSignal) }]);
+  });
+
+  it('is limited to 30 seconds by default', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    vi.stubGlobal('fetch', async () => new Response('{}'));
+    try {
+      await httpSyncApi().createSpace(KEY);
+      expect(timeout.mock.calls).toEqual([[30_000]]);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('does not leave sync stuck: it goes offline, then a sync asked for meanwhile runs', async () => {
+    let dead = false;
+    let onHang!: () => void;
+    const hanging = new Promise<void>((resolve) => (onHang = resolve));
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      urls.push(url);
+      if (dead) {
+        onHang();
+        return deadFetch(url, init);
+      }
+      return new Response(JSON.stringify({ nodes: [], cursor: 0, more: false }));
+    });
+    const repo = new MemoryRepository();
+    const engine = createEngine({ store: createTreeStore(), repository: repo });
+    const sync = new SyncService(engine, repo, httpSyncApi('', fetchWithTimeout(20)));
+    await sync.join(KEY, 'merge');
+    urls.length = 0;
+    const statuses: string[] = [];
+    sync.state.subscribe((s) => statuses.push(s.status));
+    dead = true;
+    const running = sync.sync();
+    await hanging;
+    dead = false;
+    void sync.sync(); // tapping the icon while it hangs
+    await running;
+    expect(statuses).toEqual(['syncing', 'offline', 'syncing', 'idle']);
+    expect(urls).toEqual(['/api/sync/pull?since=0&limit=500', '/api/sync/pull?since=0&limit=500']);
   });
 });
 

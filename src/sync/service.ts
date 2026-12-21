@@ -49,6 +49,8 @@ const PUSH_BATCH = 200;
 /** Stay well under the Worker's request body and D1's statement limits. */
 const PUSH_MAX_BYTES = 800_000;
 const PULL_PAGE = 500;
+/** Longest wait for one request, or for another tab's sync to finish. */
+export const SYNC_TIMEOUT_MS = 30_000;
 
 export interface SyncServiceOptions {
   /** The clock the engine stamps edits with; pulled times are fed to it. */
@@ -368,8 +370,17 @@ export function keyFromHash(hash: string): string | null {
   return m ? m[1]! : null;
 }
 
+/**
+ * `fetch` that gives up after `ms`, reading the answer included. A phone that
+ * suspends the app mid-request can leave it unanswered for ever, and every
+ * later sync waits for the running one.
+ */
+export function fetchWithTimeout(ms: number): typeof fetch {
+  return (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
+}
+
 /** The sync API over HTTP (same origin as the app). */
-export function httpSyncApi(base = '', fetchFn: typeof fetch = (...args) => fetch(...args)): SyncApi {
+export function httpSyncApi(base = '', fetchFn: typeof fetch = fetchWithTimeout(SYNC_TIMEOUT_MS)): SyncApi {
   const call = async (key: string, method: string, path: string, body?: unknown): Promise<Response> => {
     const init: RequestInit = { method, headers: { Authorization: `Bearer ${key}` } };
     if (body !== undefined) {
