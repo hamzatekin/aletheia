@@ -1,5 +1,5 @@
-import { deletionRoot, descendantIds, isLive, orderBetween, type Node } from '@/model';
-import { orderFor } from './position';
+import { deletionRoot, descendantIds, isLive, previousSibling, type Node } from '@/model';
+import { moveChildren, orderFor } from './position';
 import { ChangeSet } from './changes';
 import { Rejection, type CommandContext, type CommandOf, type Effect } from './types';
 
@@ -25,14 +25,7 @@ export function deleteNode(ctx: CommandContext, cmd: CommandOf<'deleteNode'>): E
   if (!isLive(node)) return new Rejection('node is missing or deleted');
   const cs = new ChangeSet(tree, ctx.now);
 
-  const sibs = tree.children(node.parentId);
-  const i = sibs.indexOf(node.id);
-  let lower = i > 0 ? tree.get(sibs[i - 1]!)!.order : null;
-  const upper = i < sibs.length - 1 ? tree.get(sibs[i + 1]!)!.order : null;
-  for (const kid of tree.children(node.id)) {
-    lower = orderBetween(lower, upper);
-    cs.update(kid, { parentId: node.parentId, order: lower });
-  }
+  moveChildren(cs, tree, node.id, node.parentId, { slotOf: node.id });
   cs.update(node.id, { deletedAt: ctx.now });
 
   const focus = focusAfterDelete(ctx, node);
@@ -59,9 +52,7 @@ export function restoreNode(ctx: CommandContext, cmd: CommandOf<'restoreNode'>):
 
 /** Previous sibling, else the parent, with the caret at the end. */
 function focusAfterDelete(ctx: CommandContext, node: Node): Effect['focus'] | null {
-  const sibs = ctx.tree.children(node.parentId);
-  const i = sibs.indexOf(node.id);
-  const target = i > 0 ? sibs[i - 1]! : node.parentId;
+  const target = previousSibling(ctx.tree, node.id) ?? node.parentId;
   if (target === null) return null;
   return { id: target, offset: ctx.tree.get(target)!.content.length };
 }

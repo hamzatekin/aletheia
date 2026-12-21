@@ -1,6 +1,6 @@
 import { flush } from 'solid-js';
 import { hasOpenParent, setAllCollapsedCommands } from '@/commands';
-import { ancestorIds, newId } from '@/model';
+import { ancestorIds, isLive, newId } from '@/model';
 import type { Caret } from '@/store/ui-store';
 import type { ActionContext } from './context';
 
@@ -55,7 +55,7 @@ export function navigationActions(ctx: ActionContext) {
     session.flush();
     const inSelectionMode = ui.getState().focus === null && ui.getState().selection !== null;
     const outcome = which === 'undo' ? engine.undo() : engine.redo();
-    if (outcome?.ok && outcome.focus && tree.get(outcome.focus.id)?.deletedAt === null) {
+    if (outcome?.ok && outcome.focus && isLive(tree.get(outcome.focus.id))) {
       if (inSelectionMode) ctx.selectRange(outcome.focus.id, outcome.focus.id);
       else ui.focusNode(outcome.focus.id, { kind: 'offset', offset: outcome.focus.offset });
     }
@@ -63,7 +63,7 @@ export function navigationActions(ctx: ActionContext) {
 
   const revealNode = (id: string) => {
     const node = tree.get(id);
-    if (!node || node.deletedAt !== null) return;
+    if (!isLive(node)) return;
     session.flush();
     // Expand collapsed ancestors so the node is visible under its parent.
     ctx.expandCollapsed(ancestorIds(tree, id));

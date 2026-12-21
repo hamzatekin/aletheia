@@ -6,15 +6,14 @@ import {
   THEMES,
   type FontId,
   type Settings,
-  type SettingsStore,
   type ThemeId,
 } from '@/store/settings-store';
 import { notePrefs, useNotePrefs } from '@/store/note-prefs';
 import type { SyncService } from '@/sync/service';
-import { useUiStore, type UiStore } from '@/store/ui-store';
-import { SidebarIcon } from '@/tree-view/OutlineSidebar';
+import { useUiStore } from '@/store/ui-store';
 import { useEscToClose } from '@/ui/hooks';
 import { useStoreValue } from '@/ui/store';
+import { DrawerBackdrop, SidebarIcon } from '@/ui/widgets';
 import { inSandbox } from '@/app/sandbox';
 import { DataSection } from './DataSection';
 import { SandboxSection } from './SandboxSection';
@@ -24,12 +23,6 @@ import { useOutline } from '@/tree-view/outline-context';
 
 /** Set at build time (vite.config.ts). */
 declare const __APP_VERSION__: string;
-
-interface Props {
-  settings: SettingsStore;
-  ui: UiStore;
-  sync?: SyncService | undefined;
-}
 
 const THEME_OPTIONS: { id: ThemeId; label: string }[] = [
   { id: 'system', label: 'Auto' },
@@ -42,27 +35,27 @@ const THEME_OPTIONS: { id: ThemeId; label: string }[] = [
  * It mirrors the outline sidebar: docked beside the page on wide screens, a
  * drawer over the page on narrow ones. Changes apply live.
  */
-export function SettingsPanel(props: Props) {
-  const open = useUiStore(props.ui, (st) => st.settingsOpen);
-  const setOpen = (o: boolean) => props.ui.setSettingsOpen(o);
+export function SettingsPanel(props: { sync?: SyncService | undefined }) {
+  const { ui, settings, actions } = useOutline();
+  const open = useUiStore(ui, (st) => st.settingsOpen);
+  const setOpen = (o: boolean) => ui.setSettingsOpen(o);
 
   // Opening a sync link shows the join prompt here.
   onSettled(() => {
     const sync = props.sync;
     if (!sync) return;
     const check = () => {
-      if (sync.state.getState().pendingJoinKey) props.ui.setSettingsOpen(true);
+      if (sync.state.getState().pendingJoinKey) ui.setSettingsOpen(true);
     };
     check();
     return sync.state.subscribe(check);
   });
-  const s = useStoreValue(props.settings);
+  const s = useStoreValue(settings);
   let panel: HTMLElement | undefined;
-  const update = (patch: Partial<Settings>) => props.settings.getState().update(patch);
+  const update = (patch: Partial<Settings>) => settings.getState().update(patch);
   const notesCollapsed = useNotePrefs((n) => n.collapsedByDefault);
-  const { actions } = useOutline();
 
-  useEscToClose(open, () => panel, () => props.ui.setSettingsOpen(false));
+  useEscToClose(open, () => panel, () => ui.setSettingsOpen(false));
 
   return (
     <>
@@ -80,7 +73,7 @@ export function SettingsPanel(props: Props) {
         </svg>
       </button>
       <Show when={open()}>
-        <div class="fixed inset-0 z-50 bg-black/20 lg:hidden" aria-hidden="true" onMouseDown={() => setOpen(false)} />
+        <DrawerBackdrop onClose={() => setOpen(false)} />
         <aside
           ref={panel}
           aria-label="Settings"
@@ -108,7 +101,7 @@ export function SettingsPanel(props: Props) {
             </Show>
             <div class="mb-3 flex items-center justify-between">
               <h2 class="font-semibold">Appearance</h2>
-              <button type="button" onClick={() => props.settings.getState().reset()} class="text-xs text-muted underline-offset-2 hover:underline">
+              <button type="button" onClick={() => settings.getState().reset()} class="text-xs text-muted underline-offset-2 hover:underline">
                 Reset
               </button>
             </div>

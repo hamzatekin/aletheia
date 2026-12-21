@@ -34,15 +34,16 @@ export function queryWords(query: string): string[] {
   return words;
 }
 
-const textCache = new Map<string, { content: string; note: string; text: string }>();
+/** Nodes are new objects when they change, so an entry is never stale and goes with its node. */
+const textCache = new WeakMap<Node, string>();
 
 /** The node's searchable text: its content without Markdown, then its note. */
 function searchText(node: Node): string {
-  const hit = textCache.get(node.id);
-  if (hit && hit.content === node.content && hit.note === node.note) return hit.text;
-  const text = (plainText(node.content) + '\n' + node.note).toLowerCase();
-  if (textCache.size > 20000) textCache.clear();
-  textCache.set(node.id, { content: node.content, note: node.note, text });
+  let text = textCache.get(node);
+  if (text === undefined) {
+    text = (plainText(node.content) + '\n' + node.note).toLowerCase();
+    textCache.set(node, text);
+  }
   return text;
 }
 

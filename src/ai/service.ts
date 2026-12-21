@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Engine } from '@/commands';
 import type { EditorSession } from '@/editor/session';
+import { isLive } from '@/model';
 import { AI_NEEDS_SYNC, AiError, type Complete } from './client';
 import { cleanTitle, titlePrompt } from './suggest-title';
 
@@ -77,7 +78,7 @@ export function createAiService({ engine, session, key, complete }: Deps): AiSer
         if (title === '') return show({ kind: 'error', text: 'AI gave an empty title.' });
         session.flush();
         const node = engine.tree.get(id);
-        if (!node || node.deletedAt !== null) return show(null);
+        if (!isLive(node)) return show(null);
         if (node.content !== before) {
           // The row was edited while waiting: offer the title instead of overwriting the edit.
           return show({ kind: 'done', text: `Suggested: ${title}`, action: { label: 'Use', run: () => (setContent(id, title), show(null)) } });

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixture } from '@/test/helpers';
 import { parseMarkdownOutline } from './import';
-import { CLIP_TYPE, clipboardItems, itemsToMarkdown, readClipboardText, rememberCopy, subtreeItems, writeClipboard, writeClipboardData } from './clipboard';
+import { CLIP_TYPE, clipboardItems, readClipboardText, rememberCopy, writeClipboard, writeClipboardData } from './clipboard';
+import { itemsToMarkdown, subtreeItems } from './export';
 import type { OutlineItem } from './types';
 
 // The real renderers need a DOM (DOMPurify); these show where each part goes.

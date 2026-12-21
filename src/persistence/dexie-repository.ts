@@ -85,13 +85,7 @@ export class DexieRepository implements SyncRepository {
   /** Call inside a transaction that includes `outbox`. */
   private async mergeIntoOutbox(entries: readonly OutboxEntry[]): Promise<void> {
     if (entries.length === 0) return;
-    const ids = [...new Set(entries.map((e) => e.nodeId))];
-    const existing = await this.db.outbox.bulkGet(ids);
-    const merged = new Map<string, OutboxEntry>();
-    ids.forEach((id, i) => {
-      const e = existing[i];
-      if (e) merged.set(id, e);
-    });
+    const merged = await this.getOutbox([...new Set(entries.map((e) => e.nodeId))]);
     for (const e of entries) merged.set(e.nodeId, mergeEntry(merged.get(e.nodeId), e));
     await this.db.outbox.bulkPut([...merged.values()]);
   }

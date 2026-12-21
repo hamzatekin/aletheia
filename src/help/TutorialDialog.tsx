@@ -1,11 +1,8 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { useUiStore, type UiStore } from '@/store/ui-store';
+import { useUiStore } from '@/store/ui-store';
+import { useOutline } from '@/tree-view/outline-context';
 import { asParts, keyParts, TABS, type Block, type Inline, type Mark } from './tutorial-content';
-
-interface Props {
-  ui: UiStore;
-}
 
 /** A key combo like "Mod+Shift+Enter", drawn as keycaps. */
 function Keys(props: { k: string }) {
@@ -51,8 +48,9 @@ function renderBlock(b: Block): JSX.Element {
 }
 
 /** A tabbed guide to every shortcut and hidden feature. */
-export function TutorialDialog(props: Props) {
-  const open = useUiStore(props.ui, (s) => s.helpOpen);
+export function TutorialDialog() {
+  const { ui } = useOutline();
+  const open = useUiStore(ui, (s) => s.helpOpen);
   const [tab, setTab] = createSignal(TABS[0]!.id);
   const current = createMemo(() => TABS.find((t) => t.id === tab()) ?? TABS[0]!);
   let closeEl: HTMLButtonElement | undefined;
@@ -66,7 +64,7 @@ export function TutorialDialog(props: Props) {
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
-          props.ui.setHelpOpen(false);
+          ui.setHelpOpen(false);
         }
       };
       window.addEventListener('keydown', onKey, true);
@@ -79,7 +77,7 @@ export function TutorialDialog(props: Props) {
       <div
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-3"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) props.ui.setHelpOpen(false);
+          if (e.target === e.currentTarget) ui.setHelpOpen(false);
         }}
       >
         <div
@@ -118,7 +116,7 @@ export function TutorialDialog(props: Props) {
               <button
                 ref={(e) => (closeEl = e)}
                 type="button"
-                onClick={() => props.ui.setHelpOpen(false)}
+                onClick={() => ui.setHelpOpen(false)}
                 class="rounded p-1 text-muted hover:bg-hover hover:text-ink"
                 aria-label="Close tutorial"
               >

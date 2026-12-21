@@ -161,7 +161,7 @@ export function editorKeyHandler(ctx: ActionContext, parts: Parts): (key: Outlin
       case 'moveDown': {
         if (isTitle) return true;
         session.flush();
-        const cmd = key === 'moveUp' ? moveUpCommand({ tree, now: 0 }, id) : moveDownCommand({ tree, now: 0 }, id);
+        const cmd = (key === 'moveUp' ? moveUpCommand : moveDownCommand)(tree, id);
         if (cmd) engine.execute(cmd);
         return true;
       }

@@ -1,5 +1,5 @@
-import { COLORS, HEADINGS, isLive, isSelfOrDescendant, nextSibling, previousSibling } from '@/model';
-import { ChangeSet } from './changes';
+import { COLORS, HEADINGS, isLive, isSelfOrDescendant, nextSibling, previousSibling, type TreeReader } from '@/model';
+import { ChangeSet, patchNode } from './changes';
 import { orderFor } from './position';
 import { Rejection, type Command, type CommandContext, type CommandOf, type Effect, type Position } from './types';
 
@@ -52,66 +52,51 @@ export function outdent(ctx: CommandContext, cmd: CommandOf<'outdent'>): Effect 
 }
 
 export function toggleCollapse(ctx: CommandContext, cmd: CommandOf<'toggleCollapse'>): Effect | Rejection {
-  const node = ctx.tree.get(cmd.id);
-  if (!isLive(node)) return new Rejection('node is missing or deleted');
-  const collapsed = cmd.collapsed ?? !node.collapsed;
-  if (collapsed === node.collapsed) return { changes: [] };
-  const cs = new ChangeSet(ctx.tree, ctx.now);
-  cs.update(cmd.id, { collapsed });
-  return { changes: cs.list() };
+  return patchNode(ctx, cmd.id, (node) => {
+    const collapsed = cmd.collapsed ?? !node.collapsed;
+    return collapsed === node.collapsed ? null : { collapsed };
+  });
 }
 
 export function toggleStar(ctx: CommandContext, cmd: CommandOf<'toggleStar'>): Effect | Rejection {
-  const node = ctx.tree.get(cmd.id);
-  if (!isLive(node)) return new Rejection('node is missing or deleted');
-  const starred = cmd.starred ?? node.starredAt == null;
-  if (starred === (node.starredAt != null)) return { changes: [] };
-  const cs = new ChangeSet(ctx.tree, ctx.now);
-  cs.update(cmd.id, { starredAt: starred ? ctx.now : null });
-  return { changes: cs.list() };
+  return patchNode(ctx, cmd.id, (node) => {
+    const starred = cmd.starred ?? node.starredAt == null;
+    return starred === (node.starredAt != null) ? null : { starredAt: starred ? ctx.now : null };
+  });
 }
 
 export function toggleComplete(ctx: CommandContext, cmd: CommandOf<'toggleComplete'>): Effect | Rejection {
-  const node = ctx.tree.get(cmd.id);
-  if (!isLive(node)) return new Rejection('node is missing or deleted');
-  const completed = cmd.completed ?? node.completedAt == null;
-  if (completed === (node.completedAt != null)) return { changes: [] };
-  const cs = new ChangeSet(ctx.tree, ctx.now);
-  cs.update(cmd.id, { completedAt: completed ? ctx.now : null });
-  return { changes: cs.list() };
+  return patchNode(ctx, cmd.id, (node) => {
+    const completed = cmd.completed ?? node.completedAt == null;
+    return completed === (node.completedAt != null) ? null : { completedAt: completed ? ctx.now : null };
+  });
 }
 
 export function setHeading(ctx: CommandContext, cmd: CommandOf<'setHeading'>): Effect | Rejection {
-  const node = ctx.tree.get(cmd.id);
-  if (!isLive(node)) return new Rejection('node is missing or deleted');
-  if (cmd.heading !== null && !(HEADINGS as readonly number[]).includes(cmd.heading)) return new Rejection('unknown heading');
-  if (cmd.heading === (node.heading ?? null)) return { changes: [] };
-  const cs = new ChangeSet(ctx.tree, ctx.now);
-  cs.update(cmd.id, { heading: cmd.heading });
-  return { changes: cs.list() };
+  return patchNode(ctx, cmd.id, (node) => {
+    if (cmd.heading !== null && !(HEADINGS as readonly number[]).includes(cmd.heading)) return new Rejection('unknown heading');
+    return cmd.heading === (node.heading ?? null) ? null : { heading: cmd.heading };
+  });
 }
 
 export function setColor(ctx: CommandContext, cmd: CommandOf<'setColor'>): Effect | Rejection {
-  const node = ctx.tree.get(cmd.id);
-  if (!isLive(node)) return new Rejection('node is missing or deleted');
-  if (cmd.color !== null && !(COLORS as readonly string[]).includes(cmd.color)) return new Rejection('unknown color');
-  if (cmd.color === (node.color ?? null)) return { changes: [] };
-  const cs = new ChangeSet(ctx.tree, ctx.now);
-  cs.update(cmd.id, { color: cmd.color });
-  return { changes: cs.list() };
+  return patchNode(ctx, cmd.id, (node) => {
+    if (cmd.color !== null && !(COLORS as readonly string[]).includes(cmd.color)) return new Rejection('unknown color');
+    return cmd.color === (node.color ?? null) ? null : { color: cmd.color };
+  });
 }
 
 /** Sibling-order helpers used by Alt+Shift+Up/Down. */
-export function moveUpCommand(ctx: CommandContext, id: string): Command | null {
-  const node = ctx.tree.get(id);
-  const prev = previousSibling(ctx.tree, id);
+export function moveUpCommand(tree: TreeReader, id: string): Command | null {
+  const node = tree.get(id);
+  const prev = previousSibling(tree, id);
   if (!node || prev === null) return null;
   return { type: 'moveNode', id, parentId: node.parentId, at: { before: prev } };
 }
 
-export function moveDownCommand(ctx: CommandContext, id: string): Command | null {
-  const node = ctx.tree.get(id);
-  const next = nextSibling(ctx.tree, id);
+export function moveDownCommand(tree: TreeReader, id: string): Command | null {
+  const node = tree.get(id);
+  const next = nextSibling(tree, id);
   if (!node || next === null) return null;
   return { type: 'moveNode', id, parentId: node.parentId, at: { after: next } };
 }

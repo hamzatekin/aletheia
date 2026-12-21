@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { useEngine } from '@/app/engine-context';
-import { plainText } from '@/editor/markdown';
+import { titleOf } from '@/editor/markdown';
 import { deletedItems } from '@/model';
 import { useTreeStore } from '@/store/tree-store';
 import { useOutline } from '@/tree-view/outline-context';
@@ -30,10 +30,9 @@ export function TrashSection() {
     return open() ? deletedItems(engine.tree) : [];
   });
 
-  const title = (content: string) => plainText(content).trim() || 'Untitled';
   const restore = (id: string, content: string) => {
     session.flush();
-    if (engine.execute({ type: 'restoreNode', id }).ok) setRestored({ id, title: title(content) });
+    if (engine.execute({ type: 'restoreNode', id }).ok) setRestored({ id, title: titleOf(content) });
   };
   const show = (id: string) => {
     actions.revealNode(id);
@@ -71,12 +70,12 @@ export function TrashSection() {
                 const where = () => {
                   const parentId = node().parentId;
                   const parent = parentId === null ? null : engine.tree.get(parentId);
-                  return parent && parent.deletedAt === null ? title(parent.content) : null;
+                  return parent && parent.deletedAt === null ? titleOf(parent.content) : null;
                 };
                 return (
                   <li class="flex items-center justify-between gap-2 border-b border-line py-1.5 last:border-0" data-testid="trash-item">
                     <div class="min-w-0">
-                      <div class="truncate">{title(node().content)}</div>
+                      <div class="truncate">{titleOf(node().content)}</div>
                       <div class="truncate text-xs text-muted">
                         {deletedWhen(node().deletedAt!)}
                         {item().inside > 0 && ` · ${item().inside} inside`}

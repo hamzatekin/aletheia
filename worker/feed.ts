@@ -13,7 +13,7 @@
  * The feed reads the sync space (the first one made, which is the owner's
  * with SYNC_MAX_SPACES = 1), so it only has what a device has synced.
  */
-import { json } from './http';
+import { bearerToken, json, sha256 } from './http';
 import { label } from './capture';
 import { ensureSchema, type SyncEnv } from './sync';
 
@@ -177,15 +177,10 @@ export function parsePiles(raw: string | undefined): Set<string> {
 /** Whether the request carries FEED_TOKEN. Both are hashed first, so the comparison takes the same time whatever was sent. */
 async function tokenMatches(request: Request, expected: string | undefined): Promise<boolean> {
   if (!expected) return false;
-  const given = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1] ?? '';
-  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  const [a, b] = await Promise.all([sha256(bearerToken(request) ?? ''), sha256(expected)]);
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
   return diff === 0;
-}
-
-async function digest(text: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 }
 
 function iso(time: number): string {

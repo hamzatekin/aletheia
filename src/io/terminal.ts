@@ -66,8 +66,8 @@ export function boxTablesToMarkdown(text: string): string {
   const lines = text.split('\n');
   const out: string[] = [];
   for (let i = 0; i < lines.length; ) {
-    const starts = isRule(lines[i]!) || isRow(lines[i]!);
-    if (!starts || !hasBoxTable(lines.slice(i, i + 4).join('\n')) && !isRow(lines[i]!)) {
+    const starts = isRow(lines[i]!) || (isRule(lines[i]!) && hasBoxTable(lines.slice(i, i + 4).join('\n')));
+    if (!starts) {
       out.push(lines[i]!);
       i++;
       continue;

@@ -1,10 +1,11 @@
 import { createMemo, type Accessor } from 'solid-js';
-import { ancestorIds, visibleRows, type Node, type VisibleRow } from '@/model';
+import type { Engine } from '@/commands';
+import { ancestorIds, type Node } from '@/model';
 import { useEngine } from '@/app/engine-context';
 import { pageRows, type FilteredRow } from '@/search/filter';
 import { useTreeStore } from '@/store/tree-store';
-import { useSettings } from '@/store/settings-store';
-import { useUiStore } from '@/store/ui-store';
+import { useSettings, type SettingsStore } from '@/store/settings-store';
+import { useUiStore, type UiStore } from '@/store/ui-store';
 import { useOutline } from './outline-context';
 
 /*
@@ -13,33 +14,14 @@ import { useOutline } from './outline-context';
  * or an effect.
  */
 
-/** Whether done rows are hidden (Settings → Show completed off). */
-function useHideCompleted(): Accessor<boolean> {
-  const { settings } = useOutline();
-  return useSettings(settings, (s) => !s.showCompleted);
-}
-
-/** Visible rows under `rootId`, recomputed only when the structure changes. */
-export function useVisibleRows(rootId: Accessor<string | null>): Accessor<VisibleRow[]> {
-  const engine = useEngine();
-  const structureVersion = useTreeStore(engine.store, (s) => s.structureVersion);
-  const hide = useHideCompleted();
-  return createMemo(() => {
-    structureVersion();
-    return visibleRows(engine.tree, rootId(), hide());
-  });
-}
-
-/** The rows the page shows: filtered while an in-place search is on. */
-export function usePageRows(rootId: Accessor<string | null>): Accessor<FilteredRow[]> {
-  const engine = useEngine();
-  const { ui } = useOutline();
+/** The rows the page shows: filtered while an in-place search is on. Made once, by OutlinePage; read it as `pageRows` from `useOutline`. */
+export function createPageRows(engine: Engine, ui: UiStore, settings: SettingsStore, rootId: Accessor<string | null>): Accessor<FilteredRow[]> {
   const structureVersion = useTreeStore(engine.store, (s) => s.structureVersion);
   const filter = useUiStore(ui, (s) => s.filter);
-  const hide = useHideCompleted();
+  const hideCompleted = useSettings(settings, (s) => !s.showCompleted);
   return createMemo(() => {
     structureVersion();
-    return pageRows(engine.tree, rootId(), filter(), hide());
+    return pageRows(engine.tree, rootId(), filter(), hideCompleted());
   });
 }
 

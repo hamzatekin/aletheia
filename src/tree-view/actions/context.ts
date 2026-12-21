@@ -3,7 +3,7 @@ import type { EditorSession } from '@/editor/session';
 import type { TreeReader } from '@/model';
 import { pageRows, type FilteredRow } from '@/search/filter';
 import type { SettingsStore } from '@/store/settings-store';
-import type { Caret, UiStore } from '@/store/ui-store';
+import type { UiStore } from '@/store/ui-store';
 import type { Navigate } from '@/app/routing';
 
 export interface ActionDeps {
@@ -30,7 +30,7 @@ export interface ActionContext extends ActionDeps {
   /** The row below; from the page title, the first row. */
   nextOf(id: string): string | null;
   /** Focus the node an outcome asks for. Always returns true (the key was handled). */
-  applyFocus(outcome: Outcome | null, fallback?: Caret): boolean;
+  applyFocus(outcome: Outcome | null): boolean;
   /** Select the rows from `anchor` to `head`, as they are on screen. */
   selectRange(anchor: string, head: string): void;
   /** Expand the collapsed nodes among `ids` in one undo step. */
@@ -63,9 +63,9 @@ export function createActionContext(deps: ActionDeps): ActionContext {
     nextVisible,
     prevOf: (id) => previousVisible(id) ?? rootId(),
     nextOf: (id) => (id === rootId() ? (rowsNow()[0]?.id ?? null) : nextVisible(id)),
-    applyFocus(outcome, fallback) {
+    applyFocus(outcome) {
       if (outcome?.ok && outcome.focus) {
-        ui.focusNode(outcome.focus.id, fallback ?? { kind: 'offset', offset: outcome.focus.offset });
+        ui.focusNode(outcome.focus.id, { kind: 'offset', offset: outcome.focus.offset });
       }
       return true;
     },

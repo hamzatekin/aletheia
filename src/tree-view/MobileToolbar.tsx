@@ -8,12 +8,6 @@ import { useNode } from './use-outline';
 import { useKeyboardInset } from '@/ui/hooks';
 import { useCoarsePointer } from '@/ui/media';
 
-/**
- * How much of the bottom of the window the editing bar covers (44 px buttons and a 1 px border), plus a little
- * air: the line being typed scrolls up above it.
- */
-export const BOTTOM_BAR_CLEARANCE_PX = 56;
-
 function Icon(props: { children: JSX.Element }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -21,6 +15,12 @@ function Icon(props: { children: JSX.Element }) {
     </svg>
   );
 }
+
+/* Icons both bars show: components, as one element can only be in one place. */
+const OutdentIcon = () => <Icon><path d="M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4" /></Icon>;
+const IndentIcon = () => <Icon><path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4" /></Icon>;
+const MoveUpIcon = () => <Icon><path d="M12 19V5M6 11l6-6 6 6" /></Icon>;
+const MoveDownIcon = () => <Icon><path d="M12 5v14M6 13l6 6 6-6" /></Icon>;
 
 interface ToolbarButton {
   id: string;
@@ -62,34 +62,34 @@ export function MobileToolbar() {
             label: 'Outdent',
             disabled: () => !canOutdent(),
             run: structural(() => engine.execute({ type: 'outdent', id: id() })),
-            icon: <Icon><path d="M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4" /></Icon>,
+            icon: <OutdentIcon />,
           },
           {
             id: 'indent',
             label: 'Indent',
             disabled: isTitle,
             run: structural(() => engine.execute({ type: 'indent', id: id() })),
-            icon: <Icon><path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4" /></Icon>,
+            icon: <IndentIcon />,
           },
           {
             id: 'move-up',
             label: 'Move up',
             disabled: isTitle,
             run: structural(() => {
-              const cmd = moveUpCommand({ tree: engine.tree, now: 0 }, id());
+              const cmd = moveUpCommand(engine.tree, id());
               if (cmd) engine.execute(cmd);
             }),
-            icon: <Icon><path d="M12 19V5M6 11l6-6 6 6" /></Icon>,
+            icon: <MoveUpIcon />,
           },
           {
             id: 'move-down',
             label: 'Move down',
             disabled: isTitle,
             run: structural(() => {
-              const cmd = moveDownCommand({ tree: engine.tree, now: 0 }, id());
+              const cmd = moveDownCommand(engine.tree, id());
               if (cmd) engine.execute(cmd);
             }),
-            icon: <Icon><path d="M12 5v14M6 13l6 6 6-6" /></Icon>,
+            icon: <MoveDownIcon />,
           },
           {
             id: 'note',
@@ -184,10 +184,10 @@ export function SelectionBar() {
   const count = useUiStore(ui, (s) => (s.focus ? 0 : (s.selection?.ids.size ?? 0)));
 
   const buttons: { id: SelectionAction; label: string; icon: JSX.Element }[] = [
-    { id: 'outdent', label: 'Outdent', icon: <Icon><path d="M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4" /></Icon> },
-    { id: 'indent', label: 'Indent', icon: <Icon><path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4" /></Icon> },
-    { id: 'moveUp', label: 'Move up', icon: <Icon><path d="M12 19V5M6 11l6-6 6 6" /></Icon> },
-    { id: 'moveDown', label: 'Move down', icon: <Icon><path d="M12 5v14M6 13l6 6 6-6" /></Icon> },
+    { id: 'outdent', label: 'Outdent', icon: <OutdentIcon /> },
+    { id: 'indent', label: 'Indent', icon: <IndentIcon /> },
+    { id: 'moveUp', label: 'Move up', icon: <MoveUpIcon /> },
+    { id: 'moveDown', label: 'Move down', icon: <MoveDownIcon /> },
     {
       id: 'copy',
       label: 'Copy',

@@ -1,6 +1,5 @@
 import { renderBlock, renderInline } from '@/editor/render';
-import type { TreeReader } from '@/model';
-import { bulletLine, noteBlock } from './export';
+import { itemsToMarkdown } from './export';
 import type { OutlineItem } from './types';
 
 /**
@@ -10,28 +9,6 @@ import type { OutlineItem } from './types';
  * so pasting back into the outline recreates the nodes exactly.
  */
 export const CLIP_TYPE = 'application/x-aletheia-nodes';
-
-/** The subtrees of `ids`, in the given order. */
-export function subtreeItems(tree: TreeReader, ids: readonly string[]): OutlineItem[] {
-  return ids.flatMap((id) => {
-    const n = tree.get(id);
-    if (!n || n.deletedAt !== null) return [];
-    return [{ content: n.content, note: n.note, children: subtreeItems(tree, tree.children(id)) }];
-  });
-}
-
-export function itemsToMarkdown(items: OutlineItem[]): string {
-  const lines: string[] = [];
-  const walk = (list: OutlineItem[], depth: number) => {
-    for (const item of list) {
-      lines.push(bulletLine(item.content, depth));
-      if (item.note !== '') lines.push(noteBlock(item.note, depth));
-      walk(item.children, depth + 1);
-    }
-  };
-  walk(items, 0);
-  return lines.join('\n');
-}
 
 function itemsToHtml(items: OutlineItem[]): string {
   const list = (items: OutlineItem[]): string =>

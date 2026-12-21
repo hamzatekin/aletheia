@@ -15,7 +15,7 @@ import { Button } from '@/ui/widgets';
  * item at the top of Home, named after the file, like WorkFlowy's import.
  */
 export function DataSection() {
-  const { engine, ui, session, search } = useOutline();
+  const { engine, ui, session } = useOutline();
   const navigate = useAppNavigate();
   const [message, setMessage] = createSignal<{ text: string; error?: boolean } | null>(null);
 
@@ -57,7 +57,6 @@ export function DataSection() {
     session.flush();
     ui.blur();
     await engine.replaceAll(nodes);
-    search.rebuild();
     setMessage({ text: 'Backup restored.' });
     showHome();
   };

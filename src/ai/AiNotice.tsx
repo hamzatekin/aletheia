@@ -1,11 +1,12 @@
 import { Show } from 'solid-js';
 import { useStoreValue } from '@/ui/store';
 import { Spinner, TOP_BANNER } from '@/ui/widgets';
-import type { AiService } from './service';
+import { useOutline } from '@/tree-view/outline-context';
 
 /** A small bar at the top of the page: AI is working, what it did (with Undo), or why it failed. */
-export function AiNotice(props: { ai: AiService }) {
-  const notice = useStoreValue(props.ai.state, (s) => s.notice);
+export function AiNotice() {
+  const { ai } = useOutline();
+  const notice = useStoreValue(ai.state, (s) => s.notice);
   return (
     <Show when={notice()}>
       {(n) => (
@@ -27,7 +28,7 @@ export function AiNotice(props: { ai: AiService }) {
             )}
           </Show>
           <Show when={n().kind !== 'busy'}>
-            <button type="button" aria-label="Dismiss" class="shrink-0 text-faint hover:text-ink" onClick={() => props.ai.dismiss()}>
+            <button type="button" aria-label="Dismiss" class="shrink-0 text-faint hover:text-ink" onClick={() => ai.dismiss()}>
               ×
             </button>
           </Show>

@@ -1,6 +1,6 @@
-import { isLive, isSelfOrDescendant, orderBetween } from '@/model';
-import { ChangeSet } from './changes';
-import { orderFor } from './position';
+import { isLive, isSelfOrDescendant } from '@/model';
+import { ChangeSet, patchNode } from './changes';
+import { moveChildren, orderFor } from './position';
 import { Rejection, type CommandContext, type CommandOf, type Effect } from './types';
 
 export function createNode(ctx: CommandContext, cmd: CommandOf<'createNode'>): Effect | Rejection {
@@ -23,21 +23,11 @@ export function createNode(ctx: CommandContext, cmd: CommandOf<'createNode'>): E
 }
 
 export function updateContent(ctx: CommandContext, cmd: CommandOf<'updateContent'>): Effect | Rejection {
-  const node = ctx.tree.get(cmd.id);
-  if (!isLive(node)) return new Rejection('node is missing or deleted');
-  if (node.content === cmd.content) return { changes: [] };
-  const cs = new ChangeSet(ctx.tree, ctx.now);
-  cs.update(cmd.id, { content: cmd.content });
-  return { changes: cs.list() };
+  return patchNode(ctx, cmd.id, (node) => (node.content === cmd.content ? null : { content: cmd.content }));
 }
 
 export function updateNote(ctx: CommandContext, cmd: CommandOf<'updateNote'>): Effect | Rejection {
-  const node = ctx.tree.get(cmd.id);
-  if (!isLive(node)) return new Rejection('node is missing or deleted');
-  if (node.note === cmd.note) return { changes: [] };
-  const cs = new ChangeSet(ctx.tree, ctx.now);
-  cs.update(cmd.id, { note: cmd.note });
-  return { changes: cs.list() };
+  return patchNode(ctx, cmd.id, (node) => (node.note === cmd.note ? null : { note: cmd.note }));
 }
 
 /**
@@ -118,26 +108,7 @@ export function mergeNodes(ctx: CommandContext, cmd: CommandOf<'mergeNodes'>): E
   const caret = target.content.length;
   cs.update(target.id, { content: joinMarkdown(target.content, source.content) });
 
-  const kids = tree.children(source.id);
-
-  if (kids.length > 0) {
-    let lower: string | null;
-    let upper: string | null;
-    if (target.id === source.parentId) {
-      const sibs = tree.children(target.id);
-      const i = sibs.indexOf(source.id);
-      lower = i > 0 ? tree.get(sibs[i - 1]!)!.order : null;
-      upper = i < sibs.length - 1 ? tree.get(sibs[i + 1]!)!.order : null;
-    } else {
-      const tkids = tree.children(target.id);
-      lower = tkids.length > 0 ? tree.get(tkids[tkids.length - 1]!)!.order : null;
-      upper = null;
-    }
-    for (const kid of kids) {
-      lower = orderBetween(lower, upper);
-      cs.update(kid, { parentId: target.id, order: lower });
-    }
-  }
+  moveChildren(cs, tree, source.id, target.id, target.id === source.parentId ? { slotOf: source.id } : 'last');
   cs.update(source.id, { deletedAt: ctx.now });
 
   return { changes: cs.list(), focus: { id: target.id, offset: caret } };

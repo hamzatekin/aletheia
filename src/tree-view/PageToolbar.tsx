@@ -1,21 +1,27 @@
 import { createMemo } from 'solid-js';
 import { hasOpenParent } from '@/commands';
 import { isFiltering } from '@/search/filter';
+import { useSettings } from '@/store/settings-store';
+import { useTreeStore } from '@/store/tree-store';
 import { useUiStore } from '@/store/ui-store';
 import { useOutline } from './outline-context';
-import { useVisibleRows } from './use-outline';
+import { TOP_ICON } from '@/ui/widgets';
 
 /** The buttons at the top right: collapse / expand all, search this page, tutorial. */
 export function PageToolbar() {
-  const { engine, ui, actions, rootId } = useOutline();
-
-  // Visible rows change whenever a parent opens or closes, so this follows every toggle.
-  const pageRows = useVisibleRows(rootId);
+  const { engine, ui, actions, rootId, settings } = useOutline();
+  const structureVersion = useTreeStore(engine.store, (s) => s.structureVersion);
+  const hideCompleted = useSettings(settings, (s) => !s.showCompleted);
   const anyOpen = createMemo(() => {
-    pageRows();
+    structureVersion(); // follows every toggle
     return hasOpenParent(engine.tree, rootId());
   });
-  const anyParent = createMemo(() => pageRows().some((r) => engine.tree.children(r.id).length > 0));
+  // Only the page's direct children matter: a parent further down shows only under one of them.
+  const anyParent = createMemo(() => {
+    structureVersion();
+    const { tree } = engine;
+    return tree.children(rootId()).some((id) => tree.children(id).length > 0 && !(hideCompleted() && tree.get(id)?.completedAt != null));
+  });
 
   const filtering = useUiStore(ui, (s) => isFiltering(s.filter));
   const filterOn = useUiStore(ui, (s) => s.filter !== null);
@@ -27,7 +33,7 @@ export function PageToolbar() {
         onClick={() => actions.toggleAll()}
         onMouseDown={(e) => e.preventDefault()}
         disabled={!anyParent() || filtering()}
-        class="top-icon fixed top-3 right-33 z-40 flex size-[34px] items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink disabled:opacity-40"
+        class={[TOP_ICON, 'right-33 text-muted disabled:opacity-40']}
         aria-label={anyOpen() ? 'Collapse all' : 'Expand all'}
         title={(anyOpen() ? 'Collapse all' : 'Expand all') + ' (Ctrl+Shift+.)'}
         data-testid="toggle-all"
@@ -41,7 +47,7 @@ export function PageToolbar() {
         type="button"
         onClick={() => (ui.getState().filter ? actions.closeFilter() : actions.openFilter())}
         onMouseDown={(e) => e.preventDefault()}
-        class="top-icon fixed top-3 right-23 z-40 flex size-[34px] items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
+        class={[TOP_ICON, 'right-23 text-muted']}
         aria-label="Search"
         aria-pressed={filterOn() ? 'true' : 'false'}
         title="Search this page (Ctrl+F). Ctrl+K jumps anywhere."
@@ -55,7 +61,7 @@ export function PageToolbar() {
       <button
         type="button"
         onClick={() => actions.toggleHelp(true)}
-        class="top-icon fixed top-3 right-13 z-40 flex size-[34px] items-center justify-center rounded-md text-[15px] font-semibold text-muted hover:bg-hover hover:text-ink"
+        class={[TOP_ICON, 'right-13 text-[15px] font-semibold text-muted']}
         aria-label="Tutorial"
         title="Tutorial (Ctrl+/)"
       >

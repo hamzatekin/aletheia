@@ -24,6 +24,20 @@ export function useFlash(ms: number): [on: Accessor<boolean>, flash: () => void]
   return [on, flash];
 }
 
+/** Copies text and turns the flag on for a moment ("Copied"). Without clipboard access it shows the text in a prompt called `label`. */
+export function useCopy(label: string): [copied: Accessor<boolean>, copy: (text: string) => Promise<void>] {
+  const [copied, flashCopied] = useFlash(2000);
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      flashCopied();
+    } catch {
+      window.prompt(label, text);
+    }
+  };
+  return [copied, copy];
+}
+
 /**
  * Esc closes a side panel. As a drawer (narrow screens) any Esc does; docked,
  * only while focus is in the panel, so Esc still clears a selection or ends

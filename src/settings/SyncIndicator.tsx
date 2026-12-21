@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, Show, type Accessor } from 'sol
 import type { SyncService, SyncState } from '@/sync/service';
 import { useStoreValue } from '@/ui/store';
 import { useTick } from '@/ui/hooks';
-import { ago, Spinner, TOP_BANNER } from '@/ui/widgets';
+import { ago, Spinner, TOP_BANNER, TOP_ICON } from '@/ui/widgets';
 
 /** Short syncs (the 30s check) finish before this; only longer ones show the spinner. */
 const SPIN_DELAY_MS = 500;
@@ -28,7 +28,8 @@ export function SyncIndicator(props: { sync: SyncService }) {
           onClick={() => void props.sync.sync()}
           onMouseDown={(e) => e.preventDefault()}
           class={[
-            'top-icon fixed top-3 right-53 z-40 flex size-[34px] items-center justify-center rounded-md hover:bg-hover hover:text-ink',
+            TOP_ICON,
+            'right-53',
             state().status === 'error' ? 'text-danger' : 'text-muted',
           ]}
           aria-label={text()}

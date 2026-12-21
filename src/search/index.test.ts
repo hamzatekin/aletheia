@@ -49,6 +49,25 @@ describe('SearchIndex details', () => {
     expect(index.search('zebra', 2)).toHaveLength(2);
   });
 
+  it('finds what was written before the first search', () => {
+    const f = fixture(['A']);
+    const index = new SearchIndex(f.engine);
+    f.engine.execute({ type: 'createNode', id: 'x', parentId: null, content: 'walrus' });
+    expect(index.search('walrus').map((h) => h.id)).toEqual(['x']);
+  });
+
+  it('follows a replace of every node, and edits after it', async () => {
+    const f = fixture(['walrus']);
+    const index = new SearchIndex(f.engine);
+    expect(index.search('walrus')).toHaveLength(1);
+    await f.engine.replaceAll([{ ...f.node('walrus'), id: 'new', content: 'penguin' }]);
+    expect(index.search('walrus')).toEqual([]);
+    expect(index.search('penguin').map((h) => h.id)).toEqual(['new']);
+    f.engine.execute({ type: 'updateContent', id: 'new', content: 'ostrich' });
+    expect(index.search('penguin')).toEqual([]);
+    expect(index.search('ostrich').map((h) => h.id)).toEqual(['new']);
+  });
+
   it('stops following edits once destroyed', () => {
     const f = fixture(['A']);
     const index = new SearchIndex(f.engine);

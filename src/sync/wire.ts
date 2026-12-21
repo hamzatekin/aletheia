@@ -76,20 +76,31 @@ export interface PullResponse {
 
 export const NO_TIMES: GroupTimes = { content: 0, note: 0, pos: 0, collapsed: 0, starred: 0, completed: 0, format: 0, deleted: 0 };
 
+/** The fields each group carries. */
+const GROUP_FIELDS = {
+  content: ['content'],
+  note: ['note'],
+  pos: ['parentId', 'order'],
+  collapsed: ['collapsed'],
+  starred: ['starredAt'],
+  completed: ['completedAt'],
+  format: ['heading', 'color'],
+  deleted: ['deletedAt'],
+} as const satisfies Record<Group, readonly (keyof NodeFields)[]>;
+
+/** Whether a group is the same in both versions; an absent field counts as null. */
+const sameGroup = (a: NodeFields, b: NodeFields, g: Group): boolean => GROUP_FIELDS[g].every((k) => (a[k] ?? null) === (b[k] ?? null));
+
+/** Whether two versions of a node hold the same, change times aside. */
+export function sameNode(a: NodeFields, b: NodeFields): boolean {
+  return a.createdAt === b.createdAt && GROUPS.every((g) => sameGroup(a, b, g));
+}
+
 /** The groups that differ between two versions of a node. */
 export function changedGroups(before: NodeFields | null, after: NodeFields | null): Group[] {
   if (!after) return ['deleted'];
   if (!before) return [...GROUPS];
-  const out: Group[] = [];
-  if (before.content !== after.content) out.push('content');
-  if (before.note !== after.note) out.push('note');
-  if (before.parentId !== after.parentId || before.order !== after.order) out.push('pos');
-  if (before.collapsed !== after.collapsed) out.push('collapsed');
-  if ((before.starredAt ?? null) !== (after.starredAt ?? null)) out.push('starred');
-  if ((before.completedAt ?? null) !== (after.completedAt ?? null)) out.push('completed');
-  if ((before.heading ?? null) !== (after.heading ?? null) || (before.color ?? null) !== (after.color ?? null)) out.push('format');
-  if (before.deletedAt !== after.deletedAt) out.push('deleted');
-  return out;
+  return GROUPS.filter((g) => !sameGroup(before, after, g));
 }
 
 /** Newest time per group. */
@@ -164,21 +175,10 @@ export function fromWire(w: WireNode): NodeFields {
 export function overlayPending(remote: NodeFields, local: NodeFields | undefined, pending: Partial<GroupTimes> | undefined, remoteTimes: GroupTimes): NodeFields {
   if (!local || !pending) return remote;
   const out = { ...remote };
-  const newer = (g: Group) => (pending[g] ?? 0) > (remoteTimes[g] ?? 0);
-  if (newer('content')) out.content = local.content;
-  if (newer('note')) out.note = local.note;
-  if (newer('pos')) {
-    out.parentId = local.parentId;
-    out.order = local.order;
-  }
-  if (newer('collapsed')) out.collapsed = local.collapsed;
-  if (newer('starred')) out.starredAt = local.starredAt ?? null;
-  if (newer('completed')) out.completedAt = local.completedAt ?? null;
-  if (newer('format')) {
-    out.heading = local.heading ?? null;
-    out.color = local.color ?? null;
-  }
-  if (newer('deleted')) out.deletedAt = local.deletedAt;
+  const take = <K extends keyof NodeFields>(k: K) => {
+    out[k] = (local[k] ?? null) as NodeFields[K];
+  };
+  for (const g of GROUPS) if ((pending[g] ?? 0) > (remoteTimes[g] ?? 0)) GROUP_FIELDS[g].forEach(take);
   out.updatedAt = Math.max(out.updatedAt, local.updatedAt);
   return out;
 }

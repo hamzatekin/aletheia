@@ -1,5 +1,6 @@
 import { moveDownCommand, moveUpCommand, type Command } from '@/commands';
-import { clipboardItems, readClipboardText, subtreeItems, writeClipboard, writeClipboardData } from '@/io/clipboard';
+import { clipboardItems, readClipboardText, writeClipboard, writeClipboardData } from '@/io/clipboard';
+import { subtreeItems } from '@/io/export';
 import { importCommands, parseMarkdownOutline } from '@/io/import';
 import type { OutlineItem } from '@/io/types';
 import type { TreeReader } from '@/model';
@@ -114,7 +115,7 @@ export function selectionActions(ctx: ActionContext) {
       case 'moveDown': {
         const ordered = action === 'moveUp' ? top : [...top].reverse();
         const make = action === 'moveUp' ? moveUpCommand : moveDownCommand;
-        engine.batch(ordered.map((id) => (t: TreeReader) => make({ tree: t, now: 0 }, id)), 'moveSelection');
+        engine.batch(ordered.map((id) => (t: TreeReader) => make(t, id)), 'moveSelection');
         return;
       }
       case 'indent':

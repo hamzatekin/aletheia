@@ -2,7 +2,7 @@ import { createEffect, createMemo, For, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';
 import { moveDownCommand, moveUpCommand, type Command } from '@/commands';
 import { importItems } from '@/io';
-import { subtreeItems } from '@/io/clipboard';
+import { subtreeItems } from '@/io/export';
 import { formatTerminalContent, formatTerminalNote } from '@/io/terminal';
 import { COLORS, HEADINGS, type TreeReader } from '@/model';
 import { isNoteCollapsed, notePrefs, useNotePrefs } from '@/store/note-prefs';
@@ -110,8 +110,8 @@ export function NodeMenu(props: { id: string; hasChildren: boolean; sheet?: bool
       { id: 'select', label: 'Select', hint: 'Esc', run: () => actions.selectNode(id) },
       { id: 'indent', label: 'Indent', hint: 'Tab', run: () => exec({ type: 'indent', id }) },
       ...(canOutdent ? [{ id: 'outdent', label: 'Outdent', hint: 'Shift+Tab', run: () => exec({ type: 'outdent', id }) }] : []),
-      { id: 'up', label: 'Move up', hint: `${ALT}Shift+↑`, run: () => exec(moveUpCommand({ tree, now: 0 }, id)) },
-      { id: 'down', label: 'Move down', hint: `${ALT}Shift+↓`, run: () => exec(moveDownCommand({ tree, now: 0 }, id)) },
+      { id: 'up', label: 'Move up', hint: `${ALT}Shift+↑`, run: () => exec(moveUpCommand(tree, id)) },
+      { id: 'down', label: 'Move down', hint: `${ALT}Shift+↓`, run: () => exec(moveDownCommand(tree, id)) },
       {
         id: 'duplicate',
         label: 'Duplicate',

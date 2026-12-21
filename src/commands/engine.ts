@@ -2,6 +2,7 @@ import { newId, type Node, type NodeChange, type Operation, type TreeReader } fr
 import type { Repository } from '@/persistence';
 import { PEER_OP } from '@/persistence/repository';
 import { readerOf, type TreeStore } from '@/store/tree-store';
+import { sameNode } from '@/sync/wire';
 import { computeEffect } from './dispatch';
 import { isRejection, type Command, type FocusHint } from './types';
 
@@ -171,7 +172,7 @@ export function createEngine(opts: EngineOptions): Engine {
         if (effect.focus) focus = effect.focus;
         inputs.push(cmd);
       }
-      const changes = [...merged.values()].filter((c) => c.before !== null || c.after !== null);
+      const changes = [...merged.values()];
       if (changes.length === 0) return { ok: false, reason: 'nothing to do' };
       const op: Operation = { id: newId(), type, input: inputs, changes, timestamp: at };
       persist(op);
@@ -274,22 +275,6 @@ export function createEngine(opts: EngineOptions): Engine {
       return () => listeners.delete(listener);
     },
   };
-}
-
-function sameNode(a: Node, b: Node): boolean {
-  return (
-    a.parentId === b.parentId &&
-    a.order === b.order &&
-    a.content === b.content &&
-    a.note === b.note &&
-    a.collapsed === b.collapsed &&
-    (a.starredAt ?? null) === (b.starredAt ?? null) &&
-    (a.completedAt ?? null) === (b.completedAt ?? null) &&
-    (a.heading ?? null) === (b.heading ?? null) &&
-    (a.color ?? null) === (b.color ?? null) &&
-    a.deletedAt === b.deletedAt &&
-    a.createdAt === b.createdAt
-  );
 }
 
 function noop(cmd: Command, at: number): Operation {

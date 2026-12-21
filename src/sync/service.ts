@@ -346,8 +346,10 @@ export class SyncService {
       const { download } = this.state.getState();
       if (download) this.state.setState({ download: { received: download.received + page.nodes.length } });
       await this.engine.flush(); // nodes are on disk before the cursor moves past them
-      cursor = page.cursor;
-      await this.repo.setMeta(META_CURSOR, cursor);
+      if (page.cursor !== cursor) {
+        cursor = page.cursor;
+        await this.repo.setMeta(META_CURSOR, cursor);
+      }
       if (!page.more) break;
     }
     // Stryker disable next-line ConditionalExpression: deleting it when it isn't there changes nothing; the check only saves a write per sync

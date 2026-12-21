@@ -1,4 +1,5 @@
-import { orderBetween, type TreeReader } from '@/model';
+import { nextSibling, orderBetween, previousSibling, type TreeReader } from '@/model';
+import type { ChangeSet } from './changes';
 import type { Position } from './types';
 
 /**
@@ -24,4 +25,18 @@ export function orderFor(
   const i = sibs.indexOf(at.before);
   if (i < 0) return null;
   return orderBetween(keyOf(sibs[i - 1]), keyOf(sibs[i]));
+}
+
+/**
+ * Move the children of `fromId` under `toParentId`, keeping their order: after
+ * the children already there, or into the place `slotOf` has among them.
+ */
+export function moveChildren(cs: ChangeSet, tree: TreeReader, fromId: string, toParentId: string | null, at: 'last' | { slotOf: string }): void {
+  const keyOf = (id: string | null | undefined): string | null => (id == null ? null : tree.get(id)!.order);
+  let lower = keyOf(at === 'last' ? tree.children(toParentId).at(-1) : previousSibling(tree, at.slotOf));
+  const upper = at === 'last' ? null : keyOf(nextSibling(tree, at.slotOf));
+  for (const kid of tree.children(fromId)) {
+    lower = orderBetween(lower, upper);
+    cs.update(kid, { parentId: toParentId, order: lower });
+  }
 }

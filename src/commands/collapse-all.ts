@@ -1,4 +1,4 @@
-import { descendantIds, isLive, visibleRows, type TreeReader } from '@/model';
+import { descendantIds, isLive, type TreeReader } from '@/model';
 import type { Command } from './types';
 
 /** Live nodes under `underId` (the whole document for null), optionally with `underId` itself. */
@@ -14,7 +14,10 @@ export function setAllCollapsedCommands(tree: TreeReader, underId: string | null
     .map((id) => ({ type: 'toggleCollapse', id, collapsed }));
 }
 
-/** True when some visible parent under `rootId` is open, so "collapse all" is the useful direction. */
+/**
+ * True when some visible parent under `rootId` is open, so "collapse all" is the useful direction.
+ * Only the direct children matter: a parent further down shows only while the ones above it are open.
+ */
 export function hasOpenParent(tree: TreeReader, rootId: string | null): boolean {
-  return visibleRows(tree, rootId).some((r) => !tree.get(r.id)?.collapsed && tree.children(r.id).length > 0);
+  return tree.children(rootId).some((id) => !tree.get(id)?.collapsed && tree.children(id).length > 0);
 }

@@ -7,22 +7,19 @@ const POLL_MS = 30_000;
  * when the network comes back, and every 30s while the tab is visible (to
  * pick up edits from other devices). Edits schedule their own sync.
  */
-export function watchBrowser(sync: SyncService): () => void {
-  const visible = () => document.visibilityState === 'visible';
+export function watchBrowser(sync: SyncService): void {
+  const syncNow = () => void sync.sync();
   // Shown again: get edits from other devices. Hidden (switching apps on a
   // phone): upload right away.
-  const onVisibility = () => void sync.sync();
-  const onOnline = () => void sync.sync();
+  document.addEventListener('visibilitychange', syncNow);
+  window.addEventListener('online', syncNow);
   // A sync link pasted into the address bar of an open tab.
-  const onHash = () => {
+  window.addEventListener('hashchange', () => {
     const key = takeKeyFromLocation();
     if (key) sync.setPendingJoin(key);
-  };
-  window.addEventListener('hashchange', onHash);
-  document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('online', onOnline);
-  const timer = setInterval(() => {
-    if (visible() && navigator.onLine) void sync.sync();
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && navigator.onLine) syncNow();
   }, POLL_MS);
   // With sync on, ask the browser not to clear this site's storage when the
   // device runs low on space (it would take unsynced edits and the key with it).
@@ -30,16 +27,9 @@ export function watchBrowser(sync: SyncService): () => void {
     if (sync.state.getState().key) void keepStorage();
   };
   persist();
-  const offState = sync.state.subscribe((s, prev) => {
+  sync.state.subscribe((s, prev) => {
     if (s.key !== prev.key) persist();
   });
-  return () => {
-    offState();
-    document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('online', onOnline);
-    window.removeEventListener('hashchange', onHash);
-    clearInterval(timer);
-  };
 }
 
 /** Take a sync key out of the address bar (`#sync=...`), so it is not left in history. */

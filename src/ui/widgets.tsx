@@ -9,6 +9,24 @@ export function Spinner() {
 export const TOP_BANNER =
   'fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink shadow-lg';
 
+/** Classes for the row of icon buttons at the top right; each adds its place (`right-*`) and color. */
+export const TOP_ICON = 'top-icon fixed top-3 z-40 flex size-[34px] items-center justify-center rounded-md hover:bg-hover hover:text-ink';
+
+/** Dims the page behind a side panel on narrow screens, where it is a drawer; pressing it closes the panel. */
+export function DrawerBackdrop(props: { onClose(): void }) {
+  return <div class="fixed inset-0 z-50 bg-black/20 lg:hidden" aria-hidden="true" onMouseDown={() => props.onClose()} />;
+}
+
+/** A panel icon; `side` says which edge the sidebar sits on. */
+export function SidebarIcon(props: { side?: 'left' | 'right' }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2" />
+      <path d={(props.side ?? 'left') === 'left' ? 'M6 2.5v11' : 'M10 2.5v11'} />
+    </svg>
+  );
+}
+
 /** The small bordered button of the settings sections. Without `onClick` it submits its form. */
 export function Button(props: { primary?: boolean; disabled?: boolean; onClick?: () => void; children: JSX.Element }) {
   return (

@@ -1,5 +1,6 @@
 import { Show } from 'solid-js';
 import { isMac, useCoarsePointer } from '@/ui/media';
+import { TOP_ICON } from '@/ui/widgets';
 import { useOutline } from './outline-context';
 import { useBottomBarUp } from './use-outline';
 
@@ -54,10 +55,7 @@ export function AddToInboxTopButton(props: { syncOn: boolean }) {
         type="button"
         onClick={() => actions.quickAdd()}
         onMouseDown={(e) => e.preventDefault()}
-        class={[
-          'top-icon fixed top-3 z-40 flex size-[34px] items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink',
-          props.syncOn ? 'right-63' : 'right-53',
-        ]}
+        class={[TOP_ICON, 'text-muted', props.syncOn ? 'right-63' : 'right-53']}
         aria-label="Add to Inbox"
         title={`Add to Inbox (${keys})`}
         data-testid="add-to-inbox-top"

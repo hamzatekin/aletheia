@@ -121,7 +121,7 @@ export function RichNoteEditor(props: { id: string }) {
         if (!open || !item) return;
         editor.chain().focus().deleteRange({ from: open.from, to: editor.state.selection.from }).run();
         save();
-        void item.run({ engine, editor, field: 'note', nodeId: id });
+        void item.run({ editor, nodeId: id });
       };
       runSlashRef = runSlash;
       const syncSlash = () => {

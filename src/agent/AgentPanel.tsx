@@ -1,15 +1,14 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { addedLabel } from '@/app/capture';
 import { useAppNavigate } from '@/app/routing';
-import { plainText } from '@/editor/markdown';
+import { titleOf } from '@/editor/markdown';
 import { renderBlock } from '@/editor/render';
 import { useTreeStore } from '@/store/tree-store';
 import { useOutline } from '@/tree-view/outline-context';
-import { SidebarIcon } from '@/tree-view/OutlineSidebar';
 import { useEscToClose, useKeyboardInset } from '@/ui/hooks';
 import { isWide } from '@/ui/media';
 import { useStoreValue } from '@/ui/store';
-import { Spinner } from '@/ui/widgets';
+import { DrawerBackdrop, SidebarIcon, Spinner, TOP_ICON } from '@/ui/widgets';
 import { chatTitle, MAX_CHATS } from './chats';
 import { linkCitations } from './prompt';
 import type { AgentService, Turn } from './service';
@@ -39,7 +38,7 @@ export function AgentButton(props: { agent: AgentService }) {
         ui.blur();
         props.agent.show();
       }}
-      class={['top-icon fixed top-3 right-43 z-40 flex size-[34px] items-center justify-center rounded-md hover:bg-hover hover:text-ink', open() ? 'bg-active text-ink' : 'text-muted']}
+      class={[TOP_ICON, 'right-43', open() ? 'bg-active text-ink' : 'text-muted']}
       aria-label="Ask AI"
       aria-expanded={open() ? 'true' : 'false'}
       title="Ask AI about your notes"
@@ -100,7 +99,7 @@ export function AgentPanel(props: { agent: AgentService }) {
   });
   const title = (id: string) => {
     version();
-    return plainText(engine.tree.get(id)?.content ?? '').trim() || 'Untitled';
+    return titleOf(engine.tree.get(id)?.content);
   };
 
   const go = (id: string) => {
@@ -120,7 +119,7 @@ export function AgentPanel(props: { agent: AgentService }) {
 
   return (
     <Show when={open()}>
-      <div class="fixed inset-0 z-50 bg-black/20 lg:hidden" aria-hidden="true" onMouseDown={() => props.agent.hide()} />
+      <DrawerBackdrop onClose={() => props.agent.hide()} />
       <aside
         ref={(e) => (panelRef = e)}
         aria-label="Ask AI"
@@ -288,7 +287,9 @@ function Answer(props: { turn: Turn; label(n: number): string | null; onCite(n: 
     const l = props.label(n);
     return l === null ? null : l.length > 28 ? `${l.slice(0, 27)}…` : l;
   };
-  const html = createMemo(() => renderBlock(linkCitations(props.turn.text, short)));
+  // Two steps: the titles are read again after every save, but the same text is not rendered again.
+  const linked = createMemo(() => linkCitations(props.turn.text, short));
+  const html = createMemo(() => renderBlock(linked()));
   const onClick = (e: MouseEvent) => {
     const a = (e.target as HTMLElement).closest('a');
     const m = a?.getAttribute('href')?.match(/^#cite-(\d+)$/);

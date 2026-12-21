@@ -62,21 +62,9 @@ interface UiState {
   menu: string | null;
   /** The item you were on while a press on an item's text is under way: its note stays open until the press ends. */
   noteHold: string | null;
-  focusNode(id: string, caret?: Caret, field?: Field): void;
-  blur(): void;
-  setSelection(selection: Selection | null): void;
-  setDropIndicator(indicator: DropIndicator | null): void;
-  setDragging(id: string | null): void;
-  setSlash(slash: SlashState | null): void;
-  setSearchOpen(open: boolean): void;
-  setFilter(filter: Filter | null): void;
-  setHelpOpen(open: boolean): void;
-  setSettingsOpen(open: boolean): void;
-  setMenu(id: string | null): void;
-  holdNote(id: string | null): void;
 }
 
-/** The store plus its actions as direct methods, for callers outside components. */
+/** The store plus its actions, for callers in and outside components. */
 export interface UiStore extends StoreApi<UiState> {
   focusNode(id: string, caret?: Caret, field?: Field): void;
   blur(): void;
@@ -93,7 +81,7 @@ export interface UiStore extends StoreApi<UiState> {
 }
 
 export function createUiStore(): UiStore {
-  const store = createStore<UiState>((set, get) => ({
+  const store = createStore<UiState>(() => ({
     focus: null,
     selection: null,
     slash: null,
@@ -105,6 +93,9 @@ export function createUiStore(): UiStore {
     dragging: null,
     menu: null,
     noteHold: null,
+  }));
+  const { getState: get, setState: set } = store;
+  const actions: Omit<UiStore, keyof StoreApi<UiState>> = {
     focusNode: (id, caret = { kind: 'end' }, field = 'content') => {
       // A row edited during a search stays on screen even when it stops matching.
       const { filter } = get();
@@ -127,21 +118,8 @@ export function createUiStore(): UiStore {
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     setMenu: (menu) => set({ menu }),
     holdNote: (noteHold) => set({ noteHold }),
-  }));
-  return Object.assign(store, {
-    focusNode: (id: string, caret?: Caret, field?: Field) => store.getState().focusNode(id, caret, field),
-    blur: () => store.getState().blur(),
-    setSelection: (selection: Selection | null) => store.getState().setSelection(selection),
-    setDropIndicator: (indicator: DropIndicator | null) => store.getState().setDropIndicator(indicator),
-    setDragging: (id: string | null) => store.getState().setDragging(id),
-    setSlash: (slash: SlashState | null) => store.getState().setSlash(slash),
-    setSearchOpen: (open: boolean) => store.getState().setSearchOpen(open),
-    setFilter: (filter: Filter | null) => store.getState().setFilter(filter),
-    setHelpOpen: (open: boolean) => store.getState().setHelpOpen(open),
-    setSettingsOpen: (open: boolean) => store.getState().setSettingsOpen(open),
-    setMenu: (id: string | null) => store.getState().setMenu(id),
-    holdNote: (id: string | null) => store.getState().holdNote(id),
-  });
+  };
+  return Object.assign(store, actions);
 }
 
 /** A slice of the UI state, as an accessor (see `useStoreValue`). */

@@ -1,4 +1,5 @@
-import type { Node, TreeReader } from '@/model';
+import { isLive, type Node, type TreeReader } from '@/model';
+import type { OutlineItem } from './types';
 
 /** One bullet line of an outline at `depth`. */
 export function bulletLine(content: string, depth: number): string {
@@ -14,19 +15,32 @@ export function noteBlock(note: string, depth: number): string {
     .join('\n');
 }
 
-/** Nested Markdown bullets under `rootId` (the root itself is not included). */
-export function exportMarkdown(tree: TreeReader, rootId: string | null): string {
+/** The subtrees of `ids`, in the given order. */
+export function subtreeItems(tree: TreeReader, ids: readonly string[]): OutlineItem[] {
+  return ids.flatMap((id) => {
+    const n = tree.get(id);
+    return isLive(n) ? [{ content: n.content, note: n.note, children: subtreeItems(tree, tree.children(id)) }] : [];
+  });
+}
+
+/** Items as nested Markdown bullets. */
+export function itemsToMarkdown(items: OutlineItem[]): string {
   const lines: string[] = [];
-  const walk = (parentId: string | null, depth: number) => {
-    for (const id of tree.children(parentId)) {
-      const node = tree.get(id)!;
-      lines.push(bulletLine(node.content, depth));
-      if (node.note !== '') lines.push(noteBlock(node.note, depth));
-      walk(id, depth + 1);
+  const walk = (list: OutlineItem[], depth: number) => {
+    for (const item of list) {
+      lines.push(bulletLine(item.content, depth));
+      if (item.note !== '') lines.push(noteBlock(item.note, depth));
+      walk(item.children, depth + 1);
     }
   };
-  walk(rootId, 0);
-  return lines.join('\n') + (lines.length > 0 ? '\n' : '');
+  walk(items, 0);
+  return lines.join('\n');
+}
+
+/** Nested Markdown bullets under `rootId` (the root itself is not included). */
+export function exportMarkdown(tree: TreeReader, rootId: string | null): string {
+  const md = itemsToMarkdown(subtreeItems(tree, tree.children(rootId)));
+  return md === '' ? '' : `${md}\n`;
 }
 
 function xmlAttr(value: string): string {

@@ -81,3 +81,8 @@ export function plainText(content: string): string {
   }
   return out;
 }
+
+/** What to call a row in a list: its text, or "Untitled" when it has none. */
+export function titleOf(content = ''): string {
+  return plainText(content).trim() || 'Untitled';
+}

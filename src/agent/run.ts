@@ -46,9 +46,7 @@ export async function runAgent(o: {
     } catch (e) {
       if (!(e instanceof SessionExpired) || session === null) throw e;
       session = null;
-      const r = await o.step(o.key, transcript.join('\n\n'), null, AGENT_SYSTEM, AGENT_SCHEMA);
-      session = r.session;
-      return r;
+      return ask();
     }
   };
 

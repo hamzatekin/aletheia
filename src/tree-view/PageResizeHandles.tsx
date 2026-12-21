@@ -1,16 +1,14 @@
 import { createSignal } from 'solid-js';
-import { DEFAULT_SETTINGS, LIMITS, useSettings, type SettingsStore } from '@/store/settings-store';
-
-interface Props {
-  settings: SettingsStore;
-}
+import { DEFAULT_SETTINGS, LIMITS, useSettings } from '@/store/settings-store';
+import { useOutline } from './outline-context';
 
 /**
  * Drag either side of the page to change its width (the page stays centered,
  * so the width changes by twice the drag). Double-click resets it.
  */
-export function PageResizeHandles(props: Props) {
-  const shape = useSettings(props.settings, (s) => s.pageShape);
+export function PageResizeHandles() {
+  const { settings } = useOutline();
+  const shape = useSettings(settings, (s) => s.pageShape);
   const [dragging, setDragging] = createSignal(false);
   const key = () => (shape() === 'landscape' ? 'landscapeWidth' : 'pageWidth');
 
@@ -18,7 +16,6 @@ export function PageResizeHandles(props: Props) {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    const { settings } = props;
     const k = key();
     const limits = LIMITS[k];
     const page = e.currentTarget.parentElement!;
@@ -43,7 +40,7 @@ export function PageResizeHandles(props: Props) {
     handle.addEventListener('pointercancel', up);
   };
 
-  const reset = () => props.settings.getState().update({ [key()]: DEFAULT_SETTINGS[key()] });
+  const reset = () => settings.getState().update({ [key()]: DEFAULT_SETTINGS[key()] });
 
   return (
     <>

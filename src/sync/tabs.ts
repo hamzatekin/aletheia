@@ -25,25 +25,24 @@ export interface TabsOptions {
  * saving it again. A tab that comes back into view re-reads the disk too, in
  * case the browser froze it and it missed messages.
  */
-export function connectTabs(engine: Engine, sync: SyncService | null, opts: TabsOptions = {}): () => void {
-  if (typeof BroadcastChannel === 'undefined') return () => {};
+export function connectTabs(engine: Engine, sync: SyncService | null, opts: TabsOptions = {}): void {
+  if (typeof BroadcastChannel === 'undefined') return;
   const channel = new BroadcastChannel(opts.channel ?? 'aletheia-tabs');
   const send = (m: Message) => channel.postMessage(m);
 
-  const offOp = engine.onOperation((op) => {
+  engine.onOperation((op) => {
     if (op.type === PEER_OP || op.changes.length === 0) return;
     send({ type: 'nodes', nodes: op.changes.map((c) => ({ id: c.id, after: c.after })), local: op.type !== REMOTE_OP });
   });
-  const offReplace = engine.onReplace(() => send({ type: 'replaced' }));
+  engine.onReplace(() => send({ type: 'replaced' }));
 
   let { key, lastKey } = sync?.state.getState() ?? { key: null, lastKey: null };
   let following = false;
-  const offState =
-    sync?.state.subscribe((s) => {
-      if (s.key === key && s.lastKey === lastKey) return;
-      ({ key, lastKey } = s);
-      if (!following) send({ type: 'sync-key' });
-    }) ?? (() => {});
+  sync?.state.subscribe((s) => {
+    if (s.key === key && s.lastKey === lastKey) return;
+    ({ key, lastKey } = s);
+    if (!following) send({ type: 'sync-key' });
+  });
 
   channel.onmessage = (event: MessageEvent<Message>) => {
     const m = event.data;
@@ -62,16 +61,7 @@ export function connectTabs(engine: Engine, sync: SyncService | null, opts: Tabs
     }
   };
 
-  const onVisible = () => {
+  document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void engine.reload();
-  };
-  document.addEventListener('visibilitychange', onVisible);
-
-  return () => {
-    offOp();
-    offReplace();
-    offState();
-    document.removeEventListener('visibilitychange', onVisible);
-    channel.close();
-  };
+  });
 }

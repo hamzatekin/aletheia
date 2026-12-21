@@ -42,10 +42,7 @@ const sync = inSandbox
   : new SyncService(engine, repository, httpSyncApi(), {
       clock,
       lock: tabLock(),
-      afterReplace: () => {
-        ui.blur();
-        search.rebuild();
-      },
+      afterReplace: () => ui.blur(),
       // Save the row being typed in before a pulled change to it lands, so the typing is not lost.
       beforeApply: (ids) => {
         if (session.nodeId !== null && ids.includes(session.nodeId)) session.flush();
@@ -97,6 +94,8 @@ render(
   () => <App engine={engine} ui={ui} session={session} search={search} settings={settings} sync={sync} ai={ai} agent={agent} voice={voice} />,
   document.getElementById('root')!,
 );
+// The first search is quick when the index is ready. Safari has no requestIdleCallback.
+(window.requestIdleCallback ?? setTimeout)(() => search.warm());
 // Installed app (PWA): lets it open offline. See pwa/sw.js.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js');

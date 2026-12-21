@@ -68,29 +68,22 @@ export async function handleCapture(request: Request, env: SyncEnv, now = Date.n
   const orders = (parentId: string | null) => children(parentId).map((r) => r.ord).sort();
   const writes: WireNode[] = [];
 
-  const section = findSection(results, byId, under);
-  let parentId: string;
-  if (!section) {
-    const node = newNode(null, generateKeyBetween(null, orders(null)[0] ?? null), under, '', now);
+  // Open `found`, or add a new first child called `name`; returns its id.
+  const open = (found: LiveRow | undefined, parentId: string | null, name: string): string => {
+    if (found) {
+      if (found.collapsed) writes.push(expanded(found, now));
+      return found.id;
+    }
+    const node = newNode(parentId, generateKeyBetween(null, orders(parentId)[0] ?? null), name, '', now);
     writes.push(node);
-    parentId = node.id;
-  } else {
-    if (section.collapsed) writes.push(expanded(section, now));
-    parentId = section.id;
-  }
+    return node.id;
+  };
 
-  const day = children(parentId)
+  const sectionId = open(findSection(results, byId, under), null, under);
+  const day = children(sectionId)
     .filter((r) => label(r.content) === label(date) && r.created_at > now - DATE_REUSE_MS)
     .sort((a, b) => b.created_at - a.created_at)[0];
-  let dayId: string;
-  if (!day) {
-    const node = newNode(parentId, generateKeyBetween(null, orders(parentId)[0] ?? null), date, '', now);
-    writes.push(node);
-    dayId = node.id;
-  } else {
-    if (day.collapsed) writes.push(expanded(day, now));
-    dayId = day.id;
-  }
+  const dayId = open(day, sectionId, date);
 
   const item = newNode(dayId, generateKeyBetween(orders(dayId).at(-1) ?? null, null), title, note, now);
   writes.push(item);

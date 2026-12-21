@@ -1,7 +1,8 @@
 import { createSignal, Show } from 'solid-js';
-import { useFlash } from '@/ui/hooks';
+import { useCopy } from '@/ui/hooks';
 import { Button } from '@/ui/widgets';
 import { createKey, mcpCommand, setupCommand } from './claude-code';
+import { Problem, useTask } from './task';
 
 /**
  * Under Sync: set up a computer for Claude Code. The /aletheia skill adds
@@ -33,30 +34,8 @@ export function ClaudeCodeSection(props: { syncKey: string }) {
 /** A button that makes a key and shows the command to run with it, ready to copy. */
 function KeyCommand(props: { intro: string; button: string; label: string; after: string; make(): Promise<string>; testId?: string }) {
   const [command, setCommand] = createSignal<string | null>(null);
-  const [busy, setBusy] = createSignal(false);
-  const [problem, setProblem] = createSignal<string | null>(null);
-  const [copied, flashCopied] = useFlash(2000);
-
-  const setUp = async () => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      setCommand(await props.make());
-    } catch (error) {
-      setProblem(error instanceof TypeError ? 'Could not reach the sync server. Are you online?' : (error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const copy = async () => {
-    const text = command()!;
-    try {
-      await navigator.clipboard.writeText(text);
-      flashCopied();
-    } catch {
-      window.prompt('Copy this command', text);
-    }
-  };
+  const { busy, problem, run } = useTask();
+  const [copied, copy] = useCopy('Copy this command');
 
   return (
     <div class="mb-3" data-testid={props.testId}>
@@ -64,7 +43,7 @@ function KeyCommand(props: { intro: string; button: string; label: string; after
       <Show
         when={command()}
         fallback={
-          <Button disabled={busy()} onClick={() => void setUp()}>
+          <Button disabled={busy()} onClick={() => void run(async () => setCommand(await props.make()))}>
             {props.button}
           </Button>
         }
@@ -81,7 +60,7 @@ function KeyCommand(props: { intro: string; button: string; label: string; after
               class="mb-2 block w-full resize-none rounded border border-line bg-transparent px-2 py-1 font-mono text-xs text-muted"
             />
             <div class="mb-2 flex gap-2">
-              <Button primary onClick={copy}>
+              <Button primary onClick={() => void copy(cmd())}>
                 {copied() ? 'Copied' : 'Copy command'}
               </Button>
             </div>
@@ -89,11 +68,7 @@ function KeyCommand(props: { intro: string; button: string; label: string; after
           </>
         )}
       </Show>
-      <Show when={problem()}>
-        <p role="alert" class="mt-2 text-xs text-red-500">
-          {problem()}
-        </p>
-      </Show>
+      <Problem text={problem()} />
     </div>
   );
 }

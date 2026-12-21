@@ -94,7 +94,7 @@ export function createAgentService({ engine, session, search, key, step, chats: 
   }));
   /** How to take back each answer's changes, by turn. */
   const undos = new Map<number, BatchItem[]>();
-  /** Bumped by Clear, so an answer to a cleared chat is dropped. */
+  /** Bumped by `switchTo`, so an answer to a cleared chat is dropped. */
   let chatNo = 0;
   /** Row numbers for the whole chat: earlier answers cite rows by them. */
   let refs = Refs.of(rowsOf(last?.turns ?? []));
@@ -112,6 +112,14 @@ export function createAgentService({ engine, session, search, key, step, chats: 
     const next = asked || !prev ? [chat, ...chats.filter((c) => c.id !== chatId)].slice(0, MAX_CHATS) : chats.map((c) => (c.id === chatId ? chat : c));
     state.setState({ chats: next });
     store?.save(next);
+  };
+
+  /** Show another chat (a new one has no turns); an answer still on its way to this one is dropped. */
+  const switchTo = (chatId: string, turns: Turn[]) => {
+    chatNo++;
+    undos.clear();
+    refs = Refs.of(rowsOf(turns));
+    state.setState({ chatId, turns, busy: false, steps: [], error: null });
   };
 
   const here = () => {
@@ -211,32 +219,11 @@ export function createAgentService({ engine, session, search, key, step, chats: 
     show: () => state.setState({ open: true }),
     hide: () => state.setState({ open: false }),
 
-    clear() {
-      chatNo++;
-      undos.clear();
-      refs = new Refs();
-      state.setState({
-        turns: [],
-        busy: false,
-        steps: [],
-        error: null,
-        chatId: newId(),
-      });
-    },
+    clear: () => switchTo(newId(), []),
 
     openChat(id) {
       const chat = state.getState().chats.find((c) => c.id === id);
-      if (!chat) return;
-      chatNo++;
-      undos.clear();
-      refs = Refs.of(rowsOf(chat.turns));
-      state.setState({
-        turns: chat.turns,
-        busy: false,
-        steps: [],
-        error: null,
-        chatId: chat.id,
-      });
+      if (chat) switchTo(chat.id, chat.turns);
     },
 
     ask: (question) => run(question),

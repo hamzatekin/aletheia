@@ -1,4 +1,5 @@
 import type { Command, Engine } from '@/commands';
+import { isLive } from '@/model';
 import type { UiStore } from '@/store/ui-store';
 import { flushNote } from './note-flush';
 import type { EditorSession } from './session';
@@ -26,7 +27,7 @@ export function liftFirstLine(note: string): { content: string; note: string } |
 /** The commands that give a nameless item its note's first line as its name, if it has a liftable note. */
 function nameCommands(engine: Engine, id: string): Command[] {
   const node = engine.tree.get(id);
-  if (!node || node.deletedAt !== null || node.content.trim() !== '') return [];
+  if (!isLive(node) || node.content.trim() !== '') return [];
   const lifted = liftFirstLine(node.note);
   if (!lifted) return [];
   return [

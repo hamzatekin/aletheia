@@ -17,7 +17,7 @@
  */
 import { COLORS, HEADINGS } from '../src/model/node';
 import { GROUPS, LATER_GROUPS, type PullResponse, type PushRequest, type PushResponse, type ServerNode, type WireNode } from '../src/sync/wire';
-import { json } from './http';
+import { bearerToken, json, sha256 } from './http';
 
 /** The slice of Cloudflare's D1 API this file uses (so tests can run it on node:sqlite). */
 export interface SqlDatabase {
@@ -155,7 +155,7 @@ export function resetSchemaCache(): void {
 
 /** The request's sync key (`Authorization: Bearer <key>`), or null when it is missing or too short. */
 function bearerKey(request: Request): string | null {
-  const key = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
+  const key = bearerToken(request);
   return key && key.length >= MIN_KEY_LENGTH ? key : null;
 }
 
@@ -175,7 +175,7 @@ async function requestSpace(request: Request, env: SyncEnv): Promise<string | nu
   const key = bearerKey(request);
   if (!key) return null;
   await ensureSchema(env.DB);
-  return sha256(key);
+  return keyHash(key);
 }
 
 async function spaceExists(db: SqlDatabase, space: string): Promise<boolean> {
@@ -268,7 +268,7 @@ async function createKey(env: SyncEnv, space: string, kind: KeyKind): Promise<Re
   const key = prefix + randomHex(32);
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM ${table} WHERE space = ?1`).bind(space),
-    env.DB.prepare(`INSERT INTO ${table} (hash, space, created_at) VALUES (?1, ?2, ?3)`).bind(await sha256(key), space, Date.now()),
+    env.DB.prepare(`INSERT INTO ${table} (hash, space, created_at) VALUES (?1, ?2, ?3)`).bind(await keyHash(key), space, Date.now()),
   ]);
   return json({ key });
 }
@@ -279,8 +279,10 @@ export async function keySpace(request: Request, env: SyncEnv, kind: KeyKind): P
   // Stryker disable next-line ConditionalExpression: without it a missing key is hashed as "null", which matches no stored key either
   if (!key) return null;
   await ensureSchema(env.DB);
-  const row = await env.DB.prepare(`SELECT space FROM ${KEYS[kind].table} WHERE hash = ?1`).bind(await sha256(key)).first<{ space: string }>();
-  return row && (await spaceExists(env.DB, row.space)) ? row.space : null;
+  const row = await env.DB.prepare(`SELECT k.space FROM ${KEYS[kind].table} k JOIN spaces s ON s.id = k.space WHERE k.hash = ?1`)
+    .bind(await keyHash(key))
+    .first<{ space: string }>();
+  return row?.space ?? null;
 }
 
 async function pull(env: SyncEnv, space: string, url: URL): Promise<Response> {
@@ -388,8 +390,9 @@ function capTimes(n: WireNode, limit: number): WireNode {
   return { ...n, t };
 }
 
-async function sha256(text: string): Promise<string> {
-  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
+/** What is stored of a key: its SHA-256 as hex. */
+async function keyHash(key: string): Promise<string> {
+  return hex(await sha256(key));
 }
 
 /** `bytes` random bytes as hex. */

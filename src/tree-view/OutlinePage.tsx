@@ -6,6 +6,7 @@ import type { AiService } from '@/ai/service';
 import type { Engine } from '@/commands';
 import { plainText } from '@/editor/markdown';
 import type { EditorSession } from '@/editor/session';
+import { isLive } from '@/model';
 import type { SearchIndex } from '@/search';
 import { SearchPalette } from '@/search/SearchPalette';
 import { FilterBar } from '@/search/FilterBar';
@@ -21,6 +22,7 @@ import type { SyncService } from '@/sync/service';
 import { useSettings, type SettingsStore } from '@/store/settings-store';
 import { useUiStore, type UiStore } from '@/store/ui-store';
 import { useStoreValue } from '@/ui/store';
+import { SidebarIcon } from '@/ui/widgets';
 import { createOutlineActions } from './actions';
 import { AddToInboxButton, AddToInboxTopButton } from './AddToInboxButton';
 import { Breadcrumbs } from './Breadcrumbs';
@@ -28,11 +30,11 @@ import { Outline } from './Outline';
 import { TopBar } from './TopBar';
 import { MobileToolbar, SelectionBar } from './MobileToolbar';
 import { OutlineContext } from './outline-context';
-import { OutlineSidebar, SidebarIcon } from './OutlineSidebar';
+import { OutlineSidebar } from './OutlineSidebar';
 import { PageResizeHandles } from './PageResizeHandles';
 import { PageTitle } from './PageTitle';
 import { PageToolbar } from './PageToolbar';
-import { useNode } from './use-outline';
+import { createPageRows, useNode } from './use-outline';
 import { usePageEvents } from './use-page-events';
 import { zoomingNavigate } from './zoom-transition';
 import { VoiceButton, VoiceSheet } from '@/voice/VoiceButton';
@@ -61,11 +63,22 @@ export function OutlinePage(props: Props) {
   const navigate = zoomingNavigate(useAppNavigate(), engine.tree, rootId);
   const missing = () => {
     const r = root();
-    return rootId() !== null && (!r || r.deletedAt !== null);
+    return rootId() !== null && !isLive(r);
   };
 
   const actions = createOutlineActions({ engine, ui: props.ui, session: props.session, rootId, navigate, settings: props.settings });
-  const context = { engine, ui: props.ui, session: props.session, search: props.search, actions, rootId, settings: props.settings, ai: props.ai, navigate };
+  const context = {
+    engine,
+    ui: props.ui,
+    session: props.session,
+    search: props.search,
+    actions,
+    rootId,
+    pageRows: createPageRows(engine, props.ui, props.settings, rootId),
+    settings: props.settings,
+    ai: props.ai,
+    navigate,
+  };
 
   usePageEvents(actions, props.session, props.ui, props.settings);
 
@@ -121,7 +134,7 @@ export function OutlinePage(props: Props) {
     <OutlineContext value={context}>
       <div class="app-shell" data-sidebar={sidebarOpen() ? 'open' : 'closed'} data-settings={settingsOpen() ? 'open' : 'closed'} data-ai={aiOpen() ? 'open' : 'closed'}>
         <TopBar />
-        <OutlineSidebar settings={props.settings} />
+        <OutlineSidebar />
         <Show when={!sidebarOpen()}>
           <button
             type="button"
@@ -136,14 +149,14 @@ export function OutlinePage(props: Props) {
         <PageToolbar />
         <Show when={props.sync} keyed>{(sync) => <SyncIndicator sync={sync} />}</Show>
         <AddToInboxTopButton syncOn={syncOn()} />
-        <SettingsPanel settings={props.settings} ui={props.ui} sync={props.sync} />
-        <TutorialDialog ui={props.ui} />
+        <SettingsPanel sync={props.sync} />
+        <TutorialDialog />
         <AgentButton agent={props.agent} />
         <AgentPanel agent={props.agent} />
-        <AiNotice ai={props.ai} />
+        <AiNotice />
         <div class="desk min-h-screen" onMouseDown={onBackgroundMouseDown}>
           <main class="book-page" onMouseDown={onBackgroundMouseDown}>
-            <PageResizeHandles settings={props.settings} />
+            <PageResizeHandles />
             <FilterBar />
             <Show when={rootId()}>{(id) => <Breadcrumbs rootId={id()} />}</Show>
             <Show when={rootId() === null}>

@@ -1,11 +1,11 @@
 import type { Command } from '@/commands';
-import type { TreeReader } from '@/model';
+import { isLive, type TreeReader } from '@/model';
 import type { Caret } from '@/store/ui-store';
 import type { ActionContext } from './context';
 
 /** Mark these nodes done, or not done when all of them already are (WorkFlowy's rule for a selection). */
 export function completeCommands(tree: TreeReader, ids: readonly string[]): Command[] {
-  const live = ids.filter((id) => tree.get(id)?.deletedAt === null);
+  const live = ids.filter((id) => isLive(tree.get(id)));
   const completed = !live.every((id) => tree.get(id)!.completedAt != null);
   return live.map((id): Command => ({ type: 'toggleComplete', id, completed }));
 }

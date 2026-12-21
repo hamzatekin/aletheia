@@ -1,15 +1,12 @@
 import type { Editor } from '@tiptap/core';
-import type { Engine } from '@/commands';
 
 /** Where "/" was typed: a node's text or its (rendered) note. */
 type SlashField = 'content' | 'note';
 
 /** Everything a slash command may act on. */
 interface SlashContext {
-  engine: Engine;
   /** The editor the menu was opened from (the node's line or its note). */
   editor: Editor;
-  field: SlashField;
   /** The node whose editor the menu was opened from. */
   nodeId: string;
 }
@@ -35,16 +32,12 @@ export interface SlashCommand {
 
 const registry: SlashCommand[] = [];
 
-/** Plug in a command (the defaults, and AI's in `ai/slash-commands.ts`). Returns an unregister function. */
-export function registerSlashCommand(command: SlashCommand): () => void {
+/** Plug in a command (the defaults, and AI's in `ai/slash-commands.ts`). */
+export function registerSlashCommand(command: SlashCommand): void {
   registry.push(command);
-  return () => {
-    const i = registry.indexOf(command);
-    if (i >= 0) registry.splice(i, 1);
-  };
 }
 
-export function slashCommands(query: string, field: SlashField = 'content'): SlashCommand[] {
+export function slashCommands(query: string, field: SlashField): SlashCommand[] {
   const q = query.trim().toLowerCase();
   const shown = registry.filter((c) => (c.fields ?? ['content', 'note']).includes(field) && (c.available?.() ?? true));
   if (q === '') return shown;

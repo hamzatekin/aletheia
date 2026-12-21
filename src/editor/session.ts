@@ -6,9 +6,8 @@ import type { Caret } from '@/store/ui-store';
 import { plainText } from './markdown';
 import { getMarkdown, serializeMarkdown, setMarkdown } from './markdown-doc';
 import { lineExtensions } from './line-extensions';
-import { OutlinerKeymap, type OutlineKey, type OutlinerKeymapStorage } from './outliner-keymap';
-import { TOP_BAR_CLEARANCE_PX } from '@/tree-view/TopBar';
-import { BOTTOM_BAR_CLEARANCE_PX } from '@/tree-view/MobileToolbar';
+import { OutlinerKeymap, type OutlineKey } from './outliner-keymap';
+import { BOTTOM_BAR_CLEARANCE_PX, TOP_BAR_CLEARANCE_PX } from '@/ui/bars';
 import { isCoarsePointer } from '@/ui/media';
 
 /** Typing is saved this long after the last keystroke (and on flush). */
@@ -78,7 +77,6 @@ export class EditorSession {
    */
   private loaded = '';
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private loading = false;
   private mounted = false;
   /** Multi-line paste and copied nodes go to the outline (one node per line). */
   pasteHandler: ((text: string, json: string | null) => boolean) | null = null;
@@ -106,19 +104,12 @@ export class EditorSession {
           return this.pasteHandler?.(text, json) ?? false;
         },
       },
-      onUpdate: () => {
-        if (this.loading) return;
-        this.schedule();
-      },
+      onUpdate: () => this.schedule(),
     });
   }
 
-  get keymap(): OutlinerKeymapStorage {
-    return this.editor.storage.outlinerKeymap;
-  }
-
   setKeyHandler(handler: ((key: OutlineKey) => boolean) | null): void {
-    this.keymap.handler = handler;
+    this.editor.storage.outlinerKeymap.handler = handler;
   }
 
   /** Called after every editor transaction (typing, selection). Returns unsubscribe. */
@@ -158,12 +149,7 @@ export class EditorSession {
   /** Load a node's Markdown into the editor (does not save the previous node; call `flush` first). */
   load(id: string, content: string): void {
     this.cancel();
-    this.loading = true;
-    try {
-      setMarkdown(this.editor, content);
-    } finally {
-      this.loading = false;
-    }
+    setMarkdown(this.editor, content); // emits no update, so this schedules no save
     this.nodeId = id;
     this.known = content;
     this.loaded = this.markdown();

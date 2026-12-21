@@ -6,9 +6,9 @@ import type { FilteredRow } from '@/search/filter';
 import { useUiStore } from '@/store/ui-store';
 import { Row } from './Row';
 import { useOutline } from './outline-context';
-import { useNode, usePageRows } from './use-outline';
+import { useNode } from './use-outline';
 import { useDropMonitor } from './use-dnd';
-import { TOP_BAR_CLEARANCE_PX } from './TopBar';
+import { TOP_BAR_CLEARANCE_PX } from '@/ui/bars';
 
 interface Props {
   rootId: string | null;
@@ -16,8 +16,7 @@ interface Props {
 
 /** The virtualized list of visible rows under the zoom root. */
 export function Outline(props: Props) {
-  const { ui, actions } = useOutline();
-  const rows = usePageRows(() => props.rootId);
+  const { ui, actions, pageRows: rows } = useOutline();
   const filtering = useUiStore(ui, (s) => s.filter !== null && s.filter.query.trim() !== '');
   // Typing the page's own title or note (as right after a quick add): no "start writing" hint under it.
   const editingPage = useUiStore(ui, (s) => props.rootId !== null && s.focus?.id === props.rootId);

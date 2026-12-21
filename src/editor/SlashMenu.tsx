@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web';
 import type { EditorView } from '@tiptap/pm/view';
 import { useOutline } from '@/tree-view/outline-context';
 import { useUiStore } from '@/store/ui-store';
+import { BOTTOM_BAR_CLEARANCE_PX } from '@/ui/bars';
 import { isCoarsePointer } from '@/ui/media';
 import { slashCommands, type SlashCommand } from './slash-registry';
 
@@ -14,8 +15,6 @@ interface ListProps {
   style?: JSX.CSSProperties | undefined;
 }
 
-/** Room kept free at the bottom of the screen for the phone toolbar above the keyboard. */
-const TOOLBAR_PX = 56;
 const MENU_PX = 288;
 
 /**
@@ -28,7 +27,7 @@ export function slashPlacement(view: EditorView, from: number, container: Elemen
   const box = container.getBoundingClientRect();
   const coarse = isCoarsePointer();
   const screen = window.visualViewport?.height ?? window.innerHeight;
-  const below = screen - (coarse ? TOOLBAR_PX : 0) - at.bottom;
+  const below = screen - (coarse ? BOTTOM_BAR_CLEARANCE_PX : 0) - at.bottom;
   const height = Math.min(MENU_PX, Math.max(rows, 1) * (coarse ? 40 : 32) + 12);
   const left = Math.max(0, Math.min(at.left - box.left, box.width - MENU_PX));
   if (below < height && at.top > below) return { top: 'auto', bottom: `${box.bottom - at.top + 4}px`, left: `${left}px`, 'margin-top': '0px' };

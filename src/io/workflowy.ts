@@ -20,7 +20,6 @@ export function decodeEntities(text: string): string {
 
 const TAG = /<(\/?)([a-z]+)\b([^>]*?)\/?>/gi;
 const KNOWN = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'code', 'pre', 'a', 'span', 'time', 'br', 'mark', 'font']);
-const PAIRED = new Set([...KNOWN].filter((t) => t !== 'br'));
 
 /** True when `text` holds WorkFlowy-style HTML: only known tags, all balanced. */
 export function looksLikeWorkflowyHtml(text: string): boolean {
@@ -63,7 +62,7 @@ export function workflowyHtmlToMarkdown(html: string, multiline = false): string
       out += multiline ? '\n' : ' ';
       continue;
     }
-    if (!PAIRED.has(name)) continue;
+    if (!KNOWN.has(name)) continue;
     if (m[1] !== '/') {
       open.push({ name, start: out.length, href: name === 'a' ? (attr(m[3]!, 'href') ?? '') : '' });
       continue;
@@ -75,13 +74,15 @@ export function workflowyHtmlToMarkdown(html: string, multiline = false): string
     // Markdown marks must hug the text ("**x** ", not "** x **"), so keep edge spaces outside.
     const inner = out.slice(tag.start);
     const body = inner.trim();
+    if (body === '') {
+      // Nothing to mark; a link still shows its address.
+      if (!mark) out += `<${tag.href}>`;
+      continue;
+    }
     const lead = inner.slice(0, inner.length - inner.trimStart().length);
     const tail = inner.slice(inner.trimEnd().length);
-    let wrapped: string;
-    if (mark) wrapped = body === '' ? '' : `${mark}${body}${mark}`;
-    else wrapped = body === '' || body === tag.href ? `<${tag.href}>` : `[${body}](${tag.href})`;
-    out = out.slice(0, tag.start) + (body === '' ? inner : lead + wrapped + tail);
-    if (body === '' && !mark) out += `<${tag.href}>`;
+    const wrapped = mark ? `${mark}${body}${mark}` : body === tag.href ? `<${tag.href}>` : `[${body}](${tag.href})`;
+    out = out.slice(0, tag.start) + lead + wrapped + tail;
   }
   out += decodeEntities(html.slice(last));
   return multiline ? out.replace(/[ \t]+$/gm, '') : out.replace(/\s+/g, ' ').trim();

@@ -1,33 +1,19 @@
 import { createMemo, createSignal, Match, Show, Switch } from 'solid-js';
 import { keyFromHash, syncLink, type SyncService, type SyncState } from '@/sync/service';
 import { useStoreValue } from '@/ui/store';
-import { useFlash, useTick } from '@/ui/hooks';
+import { useCopy, useTick } from '@/ui/hooks';
 import { ago, Button } from '@/ui/widgets';
 import { ClaudeCodeSection } from './ClaudeCodeSection';
+import { Problem, useTask, type Run } from './task';
 
 interface Props {
   sync: SyncService;
 }
 
-type Run = (w: () => Promise<unknown>) => Promise<void>;
-
 /** Settings drawer section: turn sync on, share the link, join from a link. */
 export function SyncSection(props: Props) {
   const state = useStoreValue(props.sync.state);
-  const [busy, setBusy] = createSignal(false);
-  const [problem, setProblem] = createSignal<string | null>(null);
-
-  const run: Run = async (work) => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await work();
-    } catch (error) {
-      setProblem(error instanceof TypeError ? 'Could not reach the sync server. Are you online?' : (error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, problem, run } = useTask();
 
   /** The key from a sync link that is waiting for a yes, unless this browser already syncs with it. */
   const pendingJoin = () => {
@@ -70,11 +56,7 @@ export function SyncSection(props: Props) {
           <SyncOn sync={props.sync} state={state()} busy={busy()} run={run} />
         </Match>
       </Switch>
-      <Show when={problem()}>
-        <p role="alert" class="mt-2 text-xs text-red-500">
-          {problem()}
-        </p>
-      </Show>
+      <Problem text={problem()} />
     </section>
   );
 }
@@ -125,17 +107,8 @@ function SyncOff(props: { sync: SyncService; lastKey: string | null; busy: boole
 }
 
 function SyncOn(props: { sync: SyncService; state: SyncState; busy: boolean; run: Run }) {
-  const [copied, flashCopied] = useFlash(2000);
+  const [copied, copy] = useCopy('Copy this link');
   const link = () => syncLink(window.location.origin, props.state.key!);
-  const copy = async () => {
-    const text = link();
-    try {
-      await navigator.clipboard.writeText(text);
-      flashCopied();
-    } catch {
-      window.prompt('Copy this link', text);
-    }
-  };
   return (
     <>
       <p class="mb-3 text-xs" data-testid="sync-status">
@@ -144,7 +117,7 @@ function SyncOn(props: { sync: SyncService; state: SyncState; busy: boolean; run
       <p class="mb-1.5 text-xs text-muted">To continue on your phone, open this link there:</p>
       <div class="mb-3 flex gap-2">
         <input readonly value={link()} aria-label="Your sync link" onFocus={(e) => e.currentTarget.select()} class="min-w-0 flex-1 rounded border border-line bg-transparent px-2 py-1 text-xs text-muted" />
-        <Button primary onClick={copy}>
+        <Button primary onClick={() => void copy(link())}>
           {copied() ? 'Copied' : 'Copy link'}
         </Button>
       </div>

@@ -222,11 +222,18 @@ function searchNotes(outline: Outline, args: Record<string, unknown>, origin: st
   if (!words) return { text: 'Give some words to search for.', error: true };
   const limit = Number.isInteger(args.limit) ? Math.min(MAX_SEARCH_LIMIT, Math.max(1, args.limit as number)) : SEARCH_LIMIT;
   const has = (text: string) => words.every((w) => text.includes(w));
+  // Items side by side share one path (the same array), so each is folded once.
+  const folded = new Map<string[], string>();
+  const foldedPath = (path: string[]) => {
+    let text = folded.get(path);
+    if (text === undefined) folded.set(path, (text = fold(label(path.join('\n')))));
+    return text;
+  };
   // Like the app's search: the item's text without link addresses, and its note as written.
   const hits = outline.all
     .map((r) => {
       const own = fold(label(r.content));
-      return { r, own: has(own), any: has(`${own}\n${fold(r.note)}\n${fold(label(outline.path(r.id).join('\n')))}`) };
+      return { r, own: has(own), any: has(`${own}\n${fold(r.note)}\n${foldedPath(outline.path(r.id))}`) };
     })
     .filter((h) => h.any)
     .sort((a, b) => Number(b.own) - Number(a.own) || b.r.created_at - a.r.created_at);

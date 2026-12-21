@@ -112,13 +112,13 @@ export function sanitize(input: unknown): Settings {
   for (const k of ['deskColor', 'pageColor', 'textColor', 'accentColor'] as const) {
     if (typeof src[k] === 'string' && color.test(src[k])) out[k] = src[k];
   }
-  for (const k of ['fontSize', 'lineHeight', 'pageWidth', 'landscapeWidth', 'outlineDepth'] as const) {
+  for (const k of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
     const v = src[k];
     if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(LIMITS[k].max, Math.max(LIMITS[k].min, v));
   }
   if (src.pageShape === 'portrait' || src.pageShape === 'landscape') out.pageShape = src.pageShape;
-  for (const k of ['bookPage', 'sidebarOpen', 'inboxDates', 'showCompleted'] as const) {
-    if (typeof src[k] === 'boolean') out[k] = src[k];
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
+    if (typeof v === 'boolean' && typeof src[k] === 'boolean') Object.assign(out, { [k]: src[k] });
   }
   return out;
 }
@@ -178,7 +178,6 @@ function isDark(hex: string): boolean {
 export function applySettings(s: Settings, root: HTMLElement, prefersDark: boolean): void {
   const palette = resolvePalette(s);
   const scheme = palette?.scheme ?? (prefersDark ? 'dark' : 'light');
-  root.dataset.scheme = scheme;
   root.dataset.book = s.bookPage ? 'true' : 'false';
   root.dataset.shape = s.pageShape;
   root.style.colorScheme = scheme;

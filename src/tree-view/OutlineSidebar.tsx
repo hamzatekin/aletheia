@@ -2,18 +2,15 @@ import { createContext, createMemo, createSignal, For, Show, useContext, type Ac
 import { useEngine } from '@/app/engine-context';
 import { appPath } from '@/app/routing';
 import { HOME_LABEL } from '@/app/sandbox';
-import { plainText } from '@/editor/markdown';
+import { titleOf } from '@/editor/markdown';
 import { ancestorIds, parentKey } from '@/model';
-import { useSettings, type SettingsStore } from '@/store/settings-store';
+import { useSettings } from '@/store/settings-store';
 import { useTreeStore } from '@/store/tree-store';
 import { isWide } from '@/ui/media';
+import { DrawerBackdrop, SidebarIcon } from '@/ui/widgets';
 import { useOutline } from './outline-context';
 import { useNode } from './use-outline';
 import { StarIcon, useStarred } from './Star';
-
-interface Props {
-  settings: SettingsStore;
-}
 
 interface SidebarContext {
   /** Ancestors of the zoomed node; kept expanded so it stays visible. */
@@ -30,10 +27,10 @@ function useChildren(id: Accessor<string | null>): Accessor<readonly string[]> {
 }
 
 /** The whole document as a clickable table of contents. Clicking an item zooms into it. */
-export function OutlineSidebar(props: Props) {
-  const { engine, actions, rootId } = useOutline();
-  const open = useSettings(props.settings, (s) => s.sidebarOpen);
-  const depthLimit = useSettings(props.settings, (s) => s.outlineDepth);
+export function OutlineSidebar() {
+  const { engine, actions, rootId, settings } = useOutline();
+  const open = useSettings(settings, (s) => s.sidebarOpen);
+  const depthLimit = useSettings(settings, (s) => s.outlineDepth);
   const structureVersion = useTreeStore(engine.store, (s) => s.structureVersion);
   const trail = createMemo(() => {
     structureVersion(); // recompute when the hierarchy changes
@@ -43,21 +40,16 @@ export function OutlineSidebar(props: Props) {
   const top = useChildren(() => null);
   const context: SidebarContext = { trail, depthLimit };
 
+  const hide = () => settings.getState().update({ sidebarOpen: false });
   // Below the wide breakpoint the sidebar floats over the page: close it after picking an item.
   const closeIfNarrow = (e: MouseEvent & { target: Element }) => {
-    if (e.target.closest('a') && !isWide()) {
-      props.settings.getState().update({ sidebarOpen: false });
-    }
+    if (e.target.closest('a') && !isWide()) hide();
   };
 
   return (
     <Show when={open()}>
       {/* Narrow screens: a drawer above everything, the top-right buttons included. */}
-      <div
-        class="fixed inset-0 z-50 bg-black/20 lg:hidden"
-        aria-hidden="true"
-        onMouseDown={() => props.settings.getState().update({ sidebarOpen: false })}
-      />
+      <DrawerBackdrop onClose={hide} />
       <aside
         class="sidebar fixed inset-y-0 left-0 z-50 flex flex-col shadow-xl lg:z-30 lg:shadow-none"
         aria-label="Document outline"
@@ -68,7 +60,7 @@ export function OutlineSidebar(props: Props) {
           <span class="text-xs font-semibold tracking-wider text-muted uppercase">Outline</span>
           <button
             type="button"
-            onClick={() => props.settings.getState().update({ sidebarOpen: false })}
+            onClick={hide}
             class="rounded p-1 text-muted hover:bg-hover hover:text-ink"
             aria-label="Hide outline"
             title="Hide outline (Ctrl+\)"
@@ -125,7 +117,7 @@ function StarredList() {
 /** A starred node: the whole row, star included, goes there. Unstar from the page title or the ≡ menu, so a stray click on the star can't drop it from the list. */
 function StarredItem(props: { id: string; active: boolean }) {
   const node = useNode(() => props.id);
-  const title = () => plainText(node()?.content ?? '').trim() || 'Untitled';
+  const title = () => titleOf(node()?.content);
   return (
     <Show when={node()}>
       <li class={['rounded', props.active ? 'bg-active font-medium' : 'text-muted']}>
@@ -148,7 +140,7 @@ function Item(props: { id: string; depth: number }) {
   const [override, setOverride] = createSignal<boolean | null>(null);
   const expanded = () => kids().length > 0 && (override() ?? (props.depth + 1 < depthLimit() || trail().has(props.id)));
   const active = () => rootId() === props.id;
-  const title = () => plainText(node()?.content ?? '').trim() || 'Untitled';
+  const title = () => titleOf(node()?.content);
 
   return (
     <Show when={node()}>
@@ -187,15 +179,5 @@ function Item(props: { id: string; depth: number }) {
         </Show>
       </li>
     </Show>
-  );
-}
-
-/** A panel icon; `side` says which edge the sidebar sits on. */
-export function SidebarIcon(props: { side?: 'left' | 'right' }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-      <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2" />
-      <path d={(props.side ?? 'left') === 'left' ? 'M6 2.5v11' : 'M10 2.5v11'} />
-    </svg>
   );
 }

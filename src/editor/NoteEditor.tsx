@@ -76,7 +76,7 @@ export function NoteHeader(props: { id: string; quiet?: boolean }) {
           const box = e.currentTarget.closest<HTMLElement>('.note-box');
           if (box) {
             box.style.minHeight = `${box.getBoundingClientRect().height}px`;
-            requestAnimationFrame(() => requestAnimationFrame(() => (box.style.minHeight = '')));
+            afterOutlineGrows(() => (box.style.minHeight = ''));
           }
           notePrefs.getState().setRaw(!raw());
         }}

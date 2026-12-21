@@ -3,7 +3,7 @@ import type { ActionContext } from './context';
 
 /** The "/" command menu inside a node's text. */
 export function slashActions(ctx: ActionContext) {
-  const { engine, ui, session } = ctx;
+  const { ui, session } = ctx;
 
   const closeSlash = () => ui.setSlash(null);
 
@@ -30,7 +30,7 @@ export function slashActions(ctx: ActionContext) {
     closeSlash();
     if (!item) return;
     session.deleteRange(slash.from, session.caretPos());
-    void item.run({ engine, editor: session.editor, field: 'content', nodeId: focus.id });
+    void item.run({ editor: session.editor, nodeId: focus.id });
   };
 
   return { closeSlash, openSlash, syncSlash, runSlash };

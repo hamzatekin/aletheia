@@ -1,7 +1,6 @@
 import { createEffect, createMemo, onSettled, Show, type Accessor } from 'solid-js';
 import { useUiStore } from '@/store/ui-store';
 import { useOutline } from '@/tree-view/outline-context';
-import { usePageRows } from '@/tree-view/use-outline';
 import { isFiltering, matchCount, queryWords, type Filter } from './filter';
 
 /**
@@ -26,8 +25,7 @@ export function FilterBar() {
 
 /** The bar while it is open; only then does it follow the page's rows. */
 function OpenFilterBar(props: { filter: Filter }) {
-  const { ui, actions, rootId, session } = useOutline();
-  const rows = usePageRows(rootId);
+  const { ui, actions, session, pageRows: rows } = useOutline();
   let inputEl: HTMLInputElement | undefined;
   const count = createMemo(() => (isFiltering(props.filter) ? matchCount(rows()) : null));
 

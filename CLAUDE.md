@@ -60,7 +60,7 @@ src/tree-view/        the outline page: rows, bullets, node menu, breadcrumbs, t
                       mobile toolbar, drag and drop; layout.ts has row geometry and long-press timing
 src/tree-view/actions/  everything the page does, one file per group (see index.ts)
 src/ui/               small shared UI: media queries (isWide, useCoarsePointer, isMac), hooks
-                      (useEscToClose, useTick, useKeyboardInset), Spinner, Button, ago(), zustand stores as
+                      (useEscToClose, useTick, useCopy, useKeyboardInset), Spinner, Button, ago(), bar sizes (bars.ts), zustand stores as
                       Solid accessors (store.ts), the window-scrolled virtual list (virtual.ts)
 src/search/           Ctrl+K palette (MiniSearch) and Ctrl+F in-place filter
 src/io/               Markdown / OPML / JSON import and export, clipboard, WorkFlowy and terminal paste
@@ -121,12 +121,12 @@ the tree while a row may be mid-edit; the existing actions show the pattern.
   AI). Node actions go in `tree-view/NodeMenu.tsx`; app-wide ones (import,
   export) in `settings/DataSection.tsx`.
 - **New synced node field**: follow `starredAt` (grep for it). Add it to
-  `Node` and `NodeFields`; give it a group in `sync/wire.ts` (`GROUPS`) and
-  handle it in `changedGroups`, `toWire`, `tombstone`, `fromWire` and
-  `overlayPending`; compare it in `engine.ts` (`sameNode`). In
-  `worker/sync.ts` add the columns to the schema and `ADDED_COLUMNS` (for
-  existing databases), `UPSERT`, `GROUP_COLUMNS`, the pull row mapping and
-  push validation. Old clients without the field must still be accepted.
+  `Node` and `NodeFields`; in `sync/wire.ts` give it a group (`GROUPS` and
+  `GROUP_FIELDS`, which drive every comparison and merge) and handle it in
+  `toWire`, `tombstone` and `fromWire`. In `worker/sync.ts` add the columns
+  to the schema and `ADDED_COLUMNS` (for existing databases), `UPSERT`,
+  `fromRow` and `validWireNode`, and set it in `newNode` in
+  `worker/capture.ts`. Old clients without the field must still be accepted.
 - **New AI action**: prompt builder beside `ai/suggest-title.ts`, a method on
   the service in `ai/service.ts`, then entries in `ai/slash-commands.ts` and
   `tree-view/NodeMenu.tsx`. The Worker proxy (`worker/ai.ts`) only answers
@@ -134,9 +134,9 @@ the tree while a row may be mid-edit; the existing actions show the pattern.
   commit the token.
 - **New appearance setting**: in `store/settings-store.ts` (saved in
   localStorage, per device) add it to `Settings` and `DEFAULT_SETTINGS`, to
-  `sanitize` (it drops unknown keys, so a setting missing there never
-  persists), to `LIMITS` if numeric, and apply it in `applySettings`. UI in
-  `settings/SettingsPanel.tsx`.
+  `LIMITS` if numeric, and apply it in `applySettings`. A yes/no or numeric
+  setting then persists; any other kind also needs a check in `sanitize`,
+  which drops what it doesn't know. UI in `settings/SettingsPanel.tsx`.
 - **Shared UI bit** (a media query, a small hook, a widget used by more than
   one folder): put it in `src/ui/` rather than importing across feature
   folders.

@@ -189,8 +189,8 @@ describe('engine: batch', () => {
     const f = fixture(['A', 'B', 'C']);
     // Move B and C up together: B goes above A, then C above A.
     const r = f.engine.batch([
-      (tree) => moveUpCommand({ tree, now: 0 }, f.ids.B!),
-      (tree) => moveUpCommand({ tree, now: 0 }, f.ids.C!),
+      (tree) => moveUpCommand(tree, f.ids.B!),
+      (tree) => moveUpCommand(tree, f.ids.C!),
       { type: 'indent', id: f.ids.B! }, // now the first child: rejected, skipped
     ]);
     ok(r);

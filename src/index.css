@@ -1,8 +1,5 @@
 @import 'tailwindcss';
 
-/* Dark styles follow the resolved theme (OS or settings), not just the OS. */
-@custom-variant dark (&:where([data-scheme=dark], [data-scheme=dark] *));
-
 :root {
   color-scheme: light dark;
   /* Defaults for the "system" theme; the settings panel overrides these inline. */
@@ -28,7 +25,6 @@
   --line: color-mix(in srgb, var(--ink) 13%, var(--page));
   --hover: color-mix(in srgb, var(--ink) 6%, transparent);
   --active: color-mix(in srgb, var(--ink) 10%, transparent);
-  --row-focus: color-mix(in srgb, var(--ink) 6%, transparent);
   --subtle: color-mix(in srgb, var(--ink) 7%, transparent);
   --surface: var(--page);
   --sidebar: color-mix(in srgb, var(--page) 55%, var(--desk));
@@ -118,8 +114,7 @@ body {
 /* Touch screens: a finger on a bullet grows a ring big enough to show around
    the fingertip, so a tap feels pressed before it zooms in (set in Bullet.tsx,
    cleared when the finger lifts or slides away, unlike a phone's sticky :hover). */
-.group\/bullet[data-pressed] .bullet-dot,
-.group\/bullet[data-pressed] .bullet-dot.bullet-collapsed {
+.group\/bullet[data-pressed] .bullet-dot {
   box-shadow: 0 0 0 calc(var(--font-size) * 0.45) color-mix(in srgb, var(--ink) 30%, transparent);
   transition-duration: 60ms;
 }
@@ -132,9 +127,6 @@ body {
   .grip:hover {
     background: var(--halo-hover);
     color: var(--muted);
-  }
-  .group\/bullet:hover .bullet-dot.bullet-collapsed {
-    box-shadow: 0 0 0 calc(var(--font-size) * 0.26) var(--halo-hover);
   }
   /* The focused row keeps its grip and arrow, but only until the mouse is on
      another row: then that row alone shows them, so they can't be mistaken
@@ -461,7 +453,7 @@ html { scroll-padding-top: 4rem; }
   position: absolute;
   inset: 0 -100vmax;
   z-index: -1;
-  background: var(--row-focus);
+  background: var(--hover);
   pointer-events: none;
 }
 

@@ -401,14 +401,14 @@ describe('command effects', () => {
 
   it('moveUpCommand / moveDownCommand swap with the neighbour, null at the ends', () => {
     const f = fixture(['A', 'B', 'C']);
-    const ctx = { tree: f.engine.tree, now: 1 };
-    expect(moveUpCommand(ctx, f.ids.B!)).toEqual({ type: 'moveNode', id: f.ids.B, parentId: null, at: { before: f.ids.A } });
-    expect(moveDownCommand(ctx, f.ids.B!)).toEqual({ type: 'moveNode', id: f.ids.B, parentId: null, at: { after: f.ids.C } });
-    expect(moveUpCommand(ctx, f.ids.A!)).toBeNull();
-    expect(moveDownCommand(ctx, f.ids.C!)).toBeNull();
-    expect(moveUpCommand(ctx, 'missing')).toBeNull();
-    expect(moveDownCommand(ctx, 'missing')).toBeNull();
-    ok(f.engine.execute(moveDownCommand(ctx, f.ids.A!)!));
+    const { tree } = f.engine;
+    expect(moveUpCommand(tree, f.ids.B!)).toEqual({ type: 'moveNode', id: f.ids.B, parentId: null, at: { before: f.ids.A } });
+    expect(moveDownCommand(tree, f.ids.B!)).toEqual({ type: 'moveNode', id: f.ids.B, parentId: null, at: { after: f.ids.C } });
+    expect(moveUpCommand(tree, f.ids.A!)).toBeNull();
+    expect(moveDownCommand(tree, f.ids.C!)).toBeNull();
+    expect(moveUpCommand(tree, 'missing')).toBeNull();
+    expect(moveDownCommand(tree, 'missing')).toBeNull();
+    ok(f.engine.execute(moveDownCommand(tree, f.ids.A!)!));
     expect(f.kids(null)).toEqual(['B', 'A', 'C']);
   });
 
@@ -465,6 +465,12 @@ describe('command effects', () => {
     expect(outline(g)).toEqual([['TS', ['S1', 'S2']]]);
   });
 
+  it('mergeNodes appends several children after several of the target', () => {
+    const f = fixture([['T', ['t1', 't2', 't3', 't4']], ['S', ['c1', 'c2']]]);
+    ok(f.engine.execute({ type: 'mergeNodes', sourceId: f.ids.S!, targetId: f.ids.T! }));
+    expect(outline(f)).toEqual([['TS', ['t1', 't2', 't3', 't4', 'c1', 'c2']]]);
+  });
+
   it('mergeNodes without children only changes the target and the source', () => {
     const f = fixture([['P', ['A', 'B']]]);
     const e = effect(f, { type: 'mergeNodes', sourceId: f.ids.B!, targetId: f.ids.A! });
@@ -478,6 +484,12 @@ describe('command effects', () => {
     expect(e.focus).toEqual({ id: f.ids.A, offset: 1 });
     ok(f.engine.execute({ type: 'deleteNode', id: f.ids.D! }));
     expect(outline(f)).toEqual(['A', 'D1', ['D2', ['D2a']], 'Z']);
+  });
+
+  it('deleteNode puts several children exactly between several siblings', () => {
+    const f = fixture(['W', 'X', ['Y', ['c1', 'c2', 'c3']], 'Z']);
+    ok(f.engine.execute({ type: 'deleteNode', id: f.ids.Y! }));
+    expect(outline(f)).toEqual(['W', 'X', 'c1', 'c2', 'c3', 'Z']);
   });
 
   it('deleteNode as the first child puts the children first, and focuses the parent', () => {
