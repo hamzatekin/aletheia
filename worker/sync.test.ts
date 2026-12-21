@@ -6,7 +6,7 @@ import { createTreeStore } from '@/store/tree-store';
 import { createClock } from '@/sync/clock';
 import { httpSyncApi, SyncServerError, SyncService, type SyncApi, type SyncServiceOptions } from '@/sync/service';
 import { NO_TIMES, type PullResponse, type WireNode } from '@/sync/wire';
-import { handleSync, MAX_FUTURE_MS, resetSchemaCache, type SqlDatabase } from './sync';
+import { handleSync, KEEP_DELETED_MS, MAX_FUTURE_MS, resetSchemaCache, type SqlDatabase } from './sync';
 import { sqliteD1 } from './testing/sqlite-d1';
 
 const KEY_A = 'a'.repeat(43);
@@ -86,6 +86,31 @@ describe('sync server', () => {
     const p2 = (await (await call('GET', `pull?since=${p1.cursor}&limit=5`, KEY_A)).json()) as PullResponse;
     expect(p2.nodes.map((n) => n.id)).toEqual(['n5', 'n6']);
     expect(p2.more).toBe(false);
+  });
+
+  it('a first download leaves out nodes deleted long ago, except those that changed after it began', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const now = 1_700_000_000_000;
+    vi.setSystemTime(now);
+    expect(KEEP_DELETED_MS).toBe(2_592_000_000); // 30 days
+    const cut = now - KEEP_DELETED_MS;
+    const live = (id: string) => wire(id, { t: { ...NO_TIMES, content: 1 } });
+    const gone = (id: string, at: number) => wire(id, { deletedAt: at, t: { ...NO_TIMES, deleted: at } });
+    const pull = async (query: string) => {
+      const { nodes, ...rest } = (await (await call('GET', `pull?${query}`, KEY_A)).json()) as PullResponse;
+      return { ids: nodes.map((n) => n.id), ...rest };
+    };
+    await call('POST', 'space', KEY_A);
+    await call('POST', 'push', KEY_A, { nodes: [live('a'), gone('old', cut - 1), gone('recent', cut), live('b'), live('c'), gone('old2', 5)] });
+    expect(await pull('since=0&limit=3&snapshot=0')).toEqual({ ids: ['a', 'recent', 'b'], cursor: 4, more: true, snapshot: 6 });
+    // A device back from months offline uploads an old deletion of a node this one just downloaded.
+    await call('POST', 'push', KEY_A, { nodes: [gone('a', 7)] });
+    expect(await pull('since=4&limit=3&snapshot=6')).toEqual({ ids: ['c', 'a'], cursor: 7, more: false, snapshot: 6 });
+    // Nothing left to send: the cursor still moves past what was skipped.
+    expect(await pull('since=5&limit=3&snapshot=6')).toEqual({ ids: ['a'], cursor: 7, more: false, snapshot: 6 });
+    expect(await pull('since=7&limit=3&snapshot=9')).toEqual({ ids: [], cursor: 9, more: false, snapshot: 9 });
+    // Every other download gets every node, as before.
+    expect(await pull('since=0&limit=10')).toEqual({ ids: ['old', 'recent', 'b', 'c', 'old2', 'a'], cursor: 7, more: false });
   });
 
   it('rejects malformed pushes', async () => {
@@ -190,6 +215,27 @@ describe('sync between two devices', () => {
     expect(a.sync.state.getState().status).toBe('idle');
     expect(a.repo.outbox.size).toBe(0);
     expect(b.repo.outbox.size).toBe(0);
+  });
+
+  it('a device joining with replace does not get old deletions; one joining with merge still loses what they deleted', async () => {
+    const a = device(1_000_000);
+    const [keep, old] = [a.create('keep'), a.create('old')];
+    const key = await a.sync.enable();
+    // The same notes, copied before the deletion.
+    const copy = new MemoryRepository();
+    await copy.replaceAllNodes([...a.engine.tree.all()]);
+    a.engine.execute({ type: 'deleteSubtree', id: old });
+    await a.sync.sync();
+
+    const b = device(1_000_000);
+    await b.sync.join(key, 'replace');
+    expect([...b.engine.tree.all()].map((n) => n.id)).toEqual([keep]);
+
+    const c = device(1_000_000, copy);
+    await c.engine.load();
+    await c.sync.join(key, 'merge');
+    expect(c.shape()).toEqual(['keep']);
+    expect(c.engine.tree.get(old)!.deletedAt).not.toBeNull();
   });
 
   it('merge-join keeps both devices notes', async () => {

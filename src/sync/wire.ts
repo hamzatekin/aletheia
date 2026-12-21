@@ -70,6 +70,8 @@ export interface PullResponse {
   /** Pass back as `since` to continue. */
   cursor: number;
   more: boolean;
+  /** Answers a first download (`snapshot` in the request): where it began. Pass it back with the next page. */
+  snapshot?: number;
 }
 
 export const NO_TIMES: GroupTimes = { content: 0, note: 0, pos: 0, collapsed: 0, starred: 0, completed: 0, format: 0, deleted: 0 };

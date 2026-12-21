@@ -119,6 +119,9 @@ describe('httpSyncApi', () => {
     reply = json({ nodes: [], cursor: 9, more: false });
     expect(await api.pull(KEY, 4, 50)).toEqual({ nodes: [], cursor: 9, more: false });
     expect(calls[2]).toEqual({ url: 'https://a.dev/api/sync/pull?since=4&limit=50', init: { method: 'GET', headers: { Authorization: `Bearer ${KEY}` } } });
+    reply = json({ nodes: [], cursor: 9, more: false, snapshot: 9 });
+    expect(await api.pull(KEY, 4, 50, 0)).toEqual({ nodes: [], cursor: 9, more: false, snapshot: 9 });
+    expect(calls[3]!.url).toBe('https://a.dev/api/sync/pull?since=4&limit=50&snapshot=0');
   });
 
   it('checks a space: true when it exists, false on 404, an error otherwise', async () => {
@@ -513,6 +516,115 @@ describe('SyncService: a sync run', () => {
     expect(s.api.pulls).toEqual([0, 1]);
     expect(await s.repo.getMeta('syncCursor')).toBe(2);
     expect([...s.engine.tree.all()].map((n) => n.content)).toEqual(['a', 'b']);
+  });
+});
+
+describe('SyncService: the first download', () => {
+  const node = (id: string, seq: number) => ({ id, parentId: null, order: `a${seq}`, content: id, note: '', collapsed: false, createdAt: 1, deletedAt: null, t: { ...NO_TIMES, content: 5 }, seq });
+
+  /** An api that records each pull's `since` and `snapshot`, and answers from `pages` (an Error is thrown). */
+  function scripted(pages: (PullResponse | Error)[]): { api: SyncApi; asked: (number | undefined)[][] } {
+    const asked: (number | undefined)[][] = [];
+    const api: SyncApi = {
+      ...fakeApi(),
+      async pull(_key, since, _limit, snapshot) {
+        asked.push([since, snapshot]);
+        const page = pages.shift() ?? { nodes: [], cursor: since, more: false };
+        if (page instanceof Error) throw page;
+        return page;
+      },
+    };
+    return { api, asked };
+  }
+
+  function app(repo: MemoryRepository, api: SyncApi) {
+    const engine = createEngine({ store: createTreeStore(), repository: repo });
+    const sync = new SyncService(engine, repo, api);
+    const downloads: (number | null)[] = [];
+    sync.state.subscribe((s, prev) => {
+      if (s.download !== prev.download) downloads.push(s.download?.received ?? null);
+    });
+    return { engine, sync, downloads };
+  }
+
+  it('interrupted, carries on after a restart from where it was, showing the count again', async () => {
+    const repo = new MemoryRepository();
+    const { api, asked } = scripted([
+      { nodes: [node('a', 1), node('b', 2)], cursor: 2, more: true, snapshot: 9 },
+      new TypeError('Failed to fetch'),
+      { nodes: [node('c', 3)], cursor: 9, more: false, snapshot: 9 },
+    ]);
+    const before = app(repo, api);
+    await before.sync.join(KEY, 'replace');
+    expect(before.sync.state.getState()).toMatchObject({ status: 'offline', download: null });
+    expect(await repo.getMeta('syncFirstDownload')).toEqual({ snapshot: 9, received: 2 });
+
+    const after = app(repo, api);
+    await after.engine.load();
+    await after.sync.start();
+    await vi.waitFor(() => expect(after.sync.state.getState().status).toBe('idle'));
+    expect(asked).toEqual([
+      [0, 0],
+      [2, 9],
+      [2, 9],
+    ]);
+    expect(after.downloads).toEqual([2, 3, null]);
+    expect([...after.engine.tree.all()].map((n) => n.id)).toEqual(['a', 'b', 'c']);
+
+    // Finished: later syncs are ordinary ones.
+    await after.sync.sync();
+    expect(asked[3]).toEqual([9, undefined]);
+    expect(after.downloads).toEqual([2, 3, null]);
+  });
+
+  it('asks for everything when turning sync on with a new key', async () => {
+    const { api, asked } = scripted([]);
+    await app(new MemoryRepository(), api).sync.enable();
+    expect(asked).toEqual([[0, undefined]]);
+  });
+
+  it('asks for everything when merging, even after an unfinished replace', async () => {
+    const repo = new MemoryRepository();
+    const { api, asked } = scripted([{ nodes: [node('a', 1)], cursor: 1, more: true, snapshot: 9 }, new TypeError('Failed to fetch')]);
+    const { sync } = app(repo, api);
+    await sync.join(KEY, 'replace');
+    await sync.disable();
+    expect(await repo.getMeta('syncFirstDownload')).toBeUndefined();
+    await sync.resume();
+    expect(asked[2]).toEqual([0, undefined]);
+  });
+
+  it('asks for everything when merging straight after an unfinished replace', async () => {
+    const { api, asked } = scripted([{ nodes: [node('a', 1)], cursor: 1, more: true, snapshot: 9 }, new TypeError('Failed to fetch')]);
+    const { sync } = app(new MemoryRepository(), api);
+    await sync.join(KEY, 'replace');
+    await sync.join(KEY, 'merge');
+    expect(asked[2]).toEqual([0, undefined]);
+  });
+
+  it('saves the snapshot before the nodes it covers, so a crash between them cannot lose it', async () => {
+    const repo = new MemoryRepository();
+    const { api } = scripted([{ nodes: [node('a', 1)], cursor: 9, more: false, snapshot: 9 }]);
+    const { sync } = app(repo, api);
+    const saved: unknown[] = [];
+    const commit = repo.commit.bind(repo);
+    repo.commit = async (batch) => {
+      saved.push(await repo.getMeta('syncFirstDownload'));
+      await commit(batch);
+    };
+    await sync.join(KEY, 'replace');
+    expect(saved).toEqual([{ snapshot: 9, received: 1 }]);
+  });
+
+  it('becomes an ordinary download when the server knows no snapshots', async () => {
+    const repo = new MemoryRepository();
+    const { api, asked } = scripted([{ nodes: [node('a', 1)], cursor: 1, more: true }, new TypeError('Failed to fetch')]);
+    await app(repo, api).sync.join(KEY, 'replace');
+    expect(asked).toEqual([
+      [0, 0],
+      [1, undefined],
+    ]);
+    expect(await repo.getMeta('syncFirstDownload')).toBeUndefined();
   });
 });
 

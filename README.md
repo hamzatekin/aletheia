@@ -126,6 +126,10 @@ notes.
 - **Sync run** (on start, 2s after edits, when the tab is shown or hidden,
   when back online, every 30s while visible): upload the outbox, download
   everything changed since the saved cursor in pages, merge, repair.
+- **First download.** A device that takes the synced notes (replacing its own)
+  leaves out nodes deleted over 30 days ago (`snapshot` in `worker/sync.ts`),
+  and carries on where it was if the app closes midway. Notes show up near the
+  end, because the top level usually changed last; a bar counts them meanwhile.
 - **Merge.** Each node is merged in field groups (text, note, position,
   collapsed, starred, deleted), each with its own last-changed time; the newest change
   per group wins, on the server (`worker/sync.ts`, one SQL upsert) and on

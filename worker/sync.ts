@@ -7,6 +7,8 @@
  *   GET  /api/sync/space   200 if the space exists, 404 if not
  *   POST /api/sync/push    { nodes: WireNode[] } -> { seq, rejected: ids }
  *   GET  /api/sync/pull?since=N&limit=M -> { nodes, cursor, more }
+ *        &snapshot=0 for a device that starts empty: leaves out nodes deleted long ago and
+ *        also returns `snapshot`, to pass back with each following page
  *   POST /api/sync/capture-key   -> { key }: a new key for /api/capture (worker/capture.ts),
  *                                   replacing this space's old one
  *   POST /api/sync/read-key      -> { key }: the same for /api/mcp (worker/mcp.ts), which only reads
@@ -39,6 +41,8 @@ const MAX_PUSH_NODES = 500;
 /** How far ahead of the server's clock a change time may be. Later times are pulled back to this. */
 export const MAX_FUTURE_MS = 60_000;
 const MAX_PULL_LIMIT = 500;
+/** A first download leaves out nodes deleted longer ago than this; newer ones still show in Recently deleted. */
+export const KEEP_DELETED_MS = 30 * 24 * 3_600_000;
 const MIN_KEY_LENGTH = 32;
 
 const SCHEMA = [
@@ -282,13 +286,31 @@ export async function keySpace(request: Request, env: SyncEnv, kind: KeyKind): P
 async function pull(env: SyncEnv, space: string, url: URL): Promise<Response> {
   const since = Math.max(0, Math.floor(Number(url.searchParams.get('since') ?? '0')) || 0);
   const limit = Math.min(MAX_PULL_LIMIT, Math.max(1, Math.floor(Number(url.searchParams.get('limit') ?? MAX_PULL_LIMIT)) || MAX_PULL_LIMIT));
-  const { results } = await env.DB.prepare('SELECT * FROM nodes WHERE space = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3')
-    .bind(space, since, limit + 1)
-    .all<Row>();
+  const asked = url.searchParams.get('snapshot');
+  const snapshot = asked === null ? null : Math.max(0, Math.floor(Number(asked)) || 0) || (await currentSeq(env.DB, space));
+  // Changes after the snapshot are always sent: the device may already have downloaded that node as live.
+  const query =
+    snapshot === null
+      ? env.DB.prepare('SELECT * FROM nodes WHERE space = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3').bind(space, since, limit + 1)
+      : env.DB.prepare('SELECT * FROM nodes WHERE space = ?1 AND seq > ?2 AND (deleted_at IS NULL OR deleted_at >= ?4 OR seq > ?5) ORDER BY seq LIMIT ?3').bind(
+          space,
+          since,
+          limit + 1,
+          Date.now() - KEEP_DELETED_MS,
+          snapshot,
+        );
+  const { results } = await query.all<Row>();
   const more = results.length > limit;
   const page = results.slice(0, limit).map(fromRow);
-  const response: PullResponse = { nodes: page, cursor: page.length > 0 ? page[page.length - 1]!.seq : since, more };
-  return json(response);
+  const cursor = page.length > 0 ? page[page.length - 1]!.seq : since;
+  if (snapshot === null) return json({ nodes: page, cursor, more } satisfies PullResponse);
+  // The last page also moves past the skipped nodes, so the next sync doesn't fetch them.
+  return json({ nodes: page, cursor: more ? cursor : Math.max(cursor, snapshot), more, snapshot } satisfies PullResponse);
+}
+
+/** The space's newest sequence number. */
+async function currentSeq(db: SqlDatabase, space: string): Promise<number> {
+  return (await db.prepare('SELECT seq FROM spaces WHERE id = ?1').bind(space).first<{ seq: number }>())!.seq;
 }
 
 interface Row {

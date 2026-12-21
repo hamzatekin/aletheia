@@ -15,7 +15,7 @@ export interface SyncState {
   /** The key this device used before sync was turned off here, to turn it back on. */
   lastKey: string | null;
   lastSyncedAt: number | null;
-  /** While joining downloads the synced notes: how many have arrived so far. */
+  /** While the synced notes first download (joining, or carrying on after a restart): how many have arrived so far. */
   download: { received: number } | null;
   error: string | null;
   /** A key from an opened sync link, waiting for the user to confirm joining. */
@@ -28,7 +28,8 @@ export interface SyncApi {
   checkSpace(key: string): Promise<boolean>;
   /** Upload nodes. The server skips invalid ones and names them in `rejected`. */
   push(key: string, nodes: WireNode[]): Promise<PushResponse>;
-  pull(key: string, since: number, limit: number): Promise<PullResponse>;
+  /** `snapshot` marks a first download into an empty device: 0 to begin, then the one each page returns. */
+  pull(key: string, since: number, limit: number, snapshot?: number): Promise<PullResponse>;
 }
 
 /** The server answered with an error (as opposed to the network failing). */
@@ -45,6 +46,12 @@ export class SyncServerError extends Error {
 export const META_KEY = 'syncKey';
 const META_LAST_KEY = 'syncLastKey';
 const META_CURSOR = 'syncCursor';
+/** Saved while the first download into an emptied device is unfinished, so a restart carries on with it. */
+const META_FIRST = 'syncFirstDownload';
+interface FirstDownload {
+  snapshot: number;
+  received: number;
+}
 const PUSH_BATCH = 200;
 /** Stay well under the Worker's request body and D1's statement limits. */
 const PUSH_MAX_BYTES = 800_000;
@@ -172,7 +179,7 @@ export class SyncService {
         await this.repo.enqueue(entriesForAll(this.engine.tree.all()));
       }
       this.repo.setTracking(true);
-      await this.activate(key);
+      await this.activate(key, mode === 'replace');
     } finally {
       this.state.setState({ download: null });
     }
@@ -185,8 +192,13 @@ export class SyncService {
     return { key, lastKey };
   }
 
-  /** Save the key and sync from the start of the space's change feed. */
-  private async activate(key: string): Promise<void> {
+  /**
+   * Save the key and sync from the start of the space's change feed. `empty`:
+   * this device has no notes, so it can do without the old deletions.
+   */
+  private async activate(key: string, empty = false): Promise<void> {
+    if (empty) await this.repo.setMeta(META_FIRST, { snapshot: 0, received: 0 } satisfies FirstDownload);
+    else await this.repo.deleteMeta(META_FIRST);
     await this.repo.setMeta(META_CURSOR, 0);
     await this.repo.setMeta(META_KEY, key);
     this.state.setState({ key, status: 'idle', error: null, pendingJoinKey: null });
@@ -212,6 +224,7 @@ export class SyncService {
     await this.repo.clearOutbox();
     await this.repo.deleteMeta(META_KEY);
     await this.repo.deleteMeta(META_CURSOR);
+    await this.repo.deleteMeta(META_FIRST);
     if (key) await this.repo.setMeta(META_LAST_KEY, key);
     this.state.setState({ key: null, lastKey: key ?? this.state.getState().lastKey, status: 'off', error: null, lastSyncedAt: null });
   }
@@ -285,6 +298,8 @@ export class SyncService {
       if (this.key !== key) return;
       if (error instanceof SyncServerError) this.state.setState({ status: 'error', error: error.message });
       else this.state.setState({ status: 'offline', error: null });
+    } finally {
+      if (this.state.getState().download) this.state.setState({ download: null });
     }
   }
 
@@ -315,17 +330,28 @@ export class SyncService {
 
   private async pullAll(key: string): Promise<void> {
     let cursor = (await this.repo.getMeta<number>(META_CURSOR)) ?? 0;
+    let first = await this.repo.getMeta<FirstDownload>(META_FIRST);
+    if (first) this.state.setState({ download: { received: first.received } });
     for (;;) {
-      const page = await this.api.pull(key, cursor, PULL_PAGE);
+      const page = await this.api.pull(key, cursor, PULL_PAGE, first?.snapshot);
       if (this.key !== key) return;
+      if (first) {
+        // Before the nodes land: asking for a new snapshot later could skip the deletion of one of them.
+        // A server from before snapshots sends none; then this is an ordinary download.
+        first = page.snapshot === undefined ? undefined : { snapshot: page.snapshot, received: first.received + page.nodes.length };
+        if (first) await this.repo.setMeta(META_FIRST, first);
+        else await this.repo.deleteMeta(META_FIRST);
+      }
       await this.applyRemote(page.nodes);
       const { download } = this.state.getState();
       if (download) this.state.setState({ download: { received: download.received + page.nodes.length } });
       await this.engine.flush(); // nodes are on disk before the cursor moves past them
       cursor = page.cursor;
       await this.repo.setMeta(META_CURSOR, cursor);
-      if (!page.more) return;
+      if (!page.more) break;
     }
+    // Stryker disable next-line ConditionalExpression: deleting it when it isn't there changes nothing; the check only saves a write per sync
+    if (first) await this.repo.deleteMeta(META_FIRST);
   }
 
   private async applyRemote(remote: readonly ServerNode[]): Promise<void> {
@@ -415,8 +441,8 @@ export function httpSyncApi(base = '', fetchFn: typeof fetch = fetchWithTimeout(
       if (!res.ok) await fail(res);
       return (await res.json()) as PushResponse;
     },
-    async pull(key, since, limit) {
-      const res = await call(key, 'GET', `pull?since=${since}&limit=${limit}`);
+    async pull(key, since, limit, snapshot) {
+      const res = await call(key, 'GET', `pull?since=${since}&limit=${limit}${snapshot === undefined ? '' : `&snapshot=${snapshot}`}`);
       if (!res.ok) await fail(res);
       return (await res.json()) as PullResponse;
     },
