@@ -63,3 +63,9 @@ test('the solid top bar never covers the book page before scrolling', async ({ p
   const sheet = (await page.locator('.book-page').boundingBox())!;
   expect(bar.y + bar.height).toBeLessThanOrEqual(sheet.y);
 });
+
+test('settings end with the version: the date and commit of the build', async ({ page }) => {
+  await gotoHome(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByTestId('app-version')).toHaveText(/^Version \d{4}-\d{2}-\d{2} \d{2}:\d{2} · [0-9a-f]{7,}$/);
+});

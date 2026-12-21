@@ -22,6 +22,9 @@ import { SyncSection } from './SyncSection';
 import { TrashSection } from './TrashSection';
 import { useOutline } from '@/tree-view/outline-context';
 
+/** Set at build time (vite.config.ts). */
+declare const __APP_VERSION__: string;
+
 interface Props {
   settings: SettingsStore;
   ui: UiStore;
@@ -213,6 +216,9 @@ export function SettingsPanel(props: Props) {
             <Show when={!inSandbox}>
               <SandboxSection class="mt-4 border-t border-line pt-4" />
             </Show>
+            <p class="mt-4 border-t border-line pt-4 text-xs text-muted select-text" data-testid="app-version">
+              Version {__APP_VERSION__}
+            </p>
           </div>
         </aside>
       </Show>
