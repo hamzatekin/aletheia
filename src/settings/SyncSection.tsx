@@ -153,7 +153,7 @@ function StatusLine(props: { state: SyncState }) {
         <span class="text-muted">Offline. Changes will upload when you are back online.</span>
       </Match>
       <Match when={props.state.status === 'error'}>
-        <span class="text-red-500">Sync failed: {props.state.error}</span>
+        <span class="text-red-500">Sync failed: {props.state.error}. Your changes are saved on this device.</span>
       </Match>
     </Switch>
   );

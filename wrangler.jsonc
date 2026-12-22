@@ -25,6 +25,9 @@
   // GET /api/feed (pergent) needs the FEED_TOKEN secret and a FEED_PILES variable
   // (a JSON list of piles), both set in the dashboard.
   "keep_vars": true,
+  // Keeps the Worker's own error messages (console.error) for a few days, to see why a request failed:
+  // dashboard → aletheia → Observability. Not the requests themselves, whose URLs and headers hold keys and page links.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
   "vars": {
     // Sync spaces this deployment accepts. 1 = the first device to turn sync
     // on owns it; everyone else gets "already has its sync space".

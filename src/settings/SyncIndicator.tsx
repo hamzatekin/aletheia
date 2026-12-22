@@ -65,7 +65,7 @@ function label(state: SyncState, syncing: boolean): string {
     case 'offline':
       return 'Offline. Changes will upload when you are back online.';
     case 'error':
-      return `Sync failed: ${state.error ?? 'unknown error'}.`;
+      return `Sync failed: ${state.error ?? 'unknown error'}. Your changes are saved on this device.`;
     default:
       return state.lastSyncedAt ? `Synced ${ago(state.lastSyncedAt)}.` : 'Sync is on.';
   }

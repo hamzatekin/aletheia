@@ -5,7 +5,7 @@ import { MemoryRepository } from '@/persistence';
 import { PEER_OP, REMOTE_OP } from '@/persistence/repository';
 import { createTreeStore } from '@/store/tree-store';
 import { createClock } from './clock';
-import { fetchWithTimeout, httpSyncApi, keyFromHash, SyncServerError, SyncService, syncLink, type SyncApi } from './service';
+import { fetchWithRetry, fetchWithTimeout, httpSyncApi, keyFromHash, SyncServerError, SyncService, syncLink, type SyncApi } from './service';
 import { NO_TIMES, type PullResponse, type PushResponse, type WireNode } from './wire';
 
 // The sync client on its own, against a scripted server. worker/sync.test.ts
@@ -157,6 +157,54 @@ describe('httpSyncApi', () => {
       vi.unstubAllGlobals();
     }
     expect(seen).toEqual(['/api/sync/space']);
+  });
+});
+
+describe('a server error', () => {
+  /** A server answering with these statuses in turn, and when each request came. */
+  function server(...statuses: number[]) {
+    const requests: { at: number; url: string; init: RequestInit }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      requests.push({ at: Date.now(), url, init });
+      return new Response(JSON.stringify(statuses.length > 1 ? { error: 'server error' } : { seq: 3, rejected: [] }), { status: statuses.shift()! });
+    }) as unknown as typeof fetch;
+    return { requests, fetchFn };
+  }
+
+  beforeEach(() => void vi.useFakeTimers({ now: 0 }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is retried after 1 and 3 seconds with the same request, and not shown when that works', async () => {
+    const { requests, fetchFn } = server(500, 503, 200);
+    vi.stubGlobal('fetch', fetchFn);
+    const pushed = httpSyncApi().push(KEY, []);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await pushed).toEqual({ seq: 3, rejected: [] });
+    expect(requests.map((r) => [r.at, r.url, r.init.method, r.init.body])).toEqual([0, 1000, 4000].map((at) => [at, '/api/sync/push', 'POST', '{"nodes":[]}']));
+  });
+
+  it('is handed on when it stays', async () => {
+    const { requests, fetchFn } = server(500, 500, 500, 200);
+    const res = fetchWithRetry(fetchFn)('/x');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect((await res).status).toBe(500);
+    expect(requests).toHaveLength(3);
+  });
+
+  it('is told apart from a refusal and a lost connection, which are not retried', async () => {
+    const { requests, fetchFn } = server(499, 200);
+    expect((await fetchWithRetry(fetchFn)('/x')).status).toBe(499);
+    expect(requests).toHaveLength(1);
+    let tries = 0;
+    const offline = async () => {
+      tries++;
+      throw new TypeError('Failed to fetch');
+    };
+    await expect(fetchWithRetry(offline)('/x')).rejects.toThrow('Failed to fetch');
+    expect(tries).toBe(1);
   });
 });
 

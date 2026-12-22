@@ -407,8 +407,26 @@ export function fetchWithTimeout(ms: number): typeof fetch {
   return (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
 }
 
+/**
+ * `fetch` that asks again after each of `waits` (ms) while the server answers
+ * with an error of its own (5xx): one failed database call there is usually
+ * over a moment later. Every sync request is safe to repeat; an upload merged
+ * twice changes nothing more, as each change carries its time.
+ */
+export function fetchWithRetry(fetchFn: typeof fetch, waits: readonly number[] = [1000, 3000]): typeof fetch {
+  return async (input, init) => {
+    let res = await fetchFn(input, init);
+    for (const ms of waits) {
+      if (res.status < 500) break;
+      await new Promise((r) => setTimeout(r, ms));
+      res = await fetchFn(input, init);
+    }
+    return res;
+  };
+}
+
 /** The sync API over HTTP (same origin as the app). */
-export function httpSyncApi(base = '', fetchFn: typeof fetch = fetchWithTimeout(SYNC_TIMEOUT_MS)): SyncApi {
+export function httpSyncApi(base = '', fetchFn: typeof fetch = fetchWithRetry(fetchWithTimeout(SYNC_TIMEOUT_MS))): SyncApi {
   const call = async (key: string, method: string, path: string, body?: unknown): Promise<Response> => {
     const init: RequestInit = { method, headers: { Authorization: `Bearer ${key}` } };
     if (body !== undefined) {
