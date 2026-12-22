@@ -1,3 +1,4 @@
+import { flush } from 'solid-js';
 import { ancestorIds } from '@/model';
 import { toggleFilterRow as toggledFilter } from '@/search/filter';
 import type { ActionContext } from './context';
@@ -11,11 +12,11 @@ export function filterActions(ctx: ActionContext) {
     ui.blur();
     ui.setSelection(null);
     if (!ui.getState().filter) ui.setFilter({ query: '', keep: new Set(), open: new Map() });
-    requestAnimationFrame(() => {
-      const input = document.querySelector<HTMLInputElement>('[data-testid="filter-input"]');
-      input?.focus();
-      input?.select();
-    });
+    // Now, not a frame later: letters typed meanwhile would be lost, or selected and typed over.
+    flush();
+    const input = document.querySelector<HTMLInputElement>('[data-testid="filter-input"]');
+    input?.focus();
+    input?.select();
   };
 
   const closeFilter = () => {

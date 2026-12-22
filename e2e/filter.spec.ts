@@ -55,6 +55,22 @@ test('Enter edits the first match, and edited rows stay while the search is on',
   await expect.poll(() => focused(page)).toBe('Someday:content');
 });
 
+test('letters typed right after opening the search all land in it, even when frames are slow', async ({ page }) => {
+  await page.evaluate(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => raf(() => setTimeout(() => f(performance.now()), 100));
+  });
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.keyboard.type('juggle', { delay: 30 });
+  await expect(page.getByTestId('filter-input')).toHaveValue('juggle');
+  // Opened again, the search is selected, so typing replaces it.
+  await page.keyboard.press('Enter');
+  await expect.poll(() => focused(page)).toBe('Learn to juggle:content');
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.keyboard.type('plant');
+  await expect(page.getByTestId('filter-input')).toHaveValue('plant');
+});
+
 test('zooming leaves the search', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+f');
   await page.keyboard.type('drag');
