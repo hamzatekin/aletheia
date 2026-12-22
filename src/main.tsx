@@ -43,10 +43,8 @@ const sync = inSandbox
       clock,
       lock: tabLock(),
       afterReplace: () => ui.blur(),
-      // Save the row being typed in before a pulled change to it lands, so the typing is not lost.
-      beforeApply: (ids) => {
-        if (session.nodeId !== null && ids.includes(session.nodeId)) session.flush();
-      },
+      // Save the line or note being typed before a pulled change to it lands, so the typing is not lost.
+      beforeApply: () => session.flush(),
     });
 if (sync) {
   await sync.start();

@@ -53,10 +53,13 @@ export function navigationActions(ctx: ActionContext) {
 
   const undoRedo = (which: 'undo' | 'redo') => {
     session.flush();
-    const inSelectionMode = ui.getState().focus === null && ui.getState().selection !== null;
+    const { focus, selection } = ui.getState();
+    const inSelectionMode = focus === null && selection !== null;
     const outcome = which === 'undo' ? engine.undo() : engine.redo();
     if (outcome?.ok && outcome.focus && isLive(tree.get(outcome.focus.id))) {
       if (inSelectionMode) ctx.selectRange(outcome.focus.id, outcome.focus.id);
+      // A change on the item whose note you're in leaves the caret in the note, as in Dynalist.
+      else if (focus?.field === 'note' && focus.id === outcome.focus.id) ui.focusNode(focus.id, { kind: 'end' }, 'note');
       else ui.focusNode(outcome.focus.id, { kind: 'offset', offset: outcome.focus.offset });
     }
   };

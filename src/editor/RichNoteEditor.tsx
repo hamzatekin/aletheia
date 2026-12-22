@@ -95,16 +95,8 @@ export function RichNoteEditor(props: { id: string }) {
         return selection instanceof GapCursor && selection.from === (side === 'start' ? 0 : doc.content.size);
       };
 
-      // Undo/redo belong to the outline: save first, then run it from here, since
-      // ProseMirror keeps these keys from reaching the page. When the change was
-      // on this item, the caret stays in its note, as in Dynalist.
-      const undoRedo = (which: 'undo' | 'redo') => () => {
-        save();
-        actions[which]();
-        const focus = ui.getState().focus;
-        if (focus?.id === id && focus.field !== 'note') ui.focusNode(id, { kind: 'end' }, 'note');
-        return true;
-      };
+      // Undo/redo belong to the outline, but run from here: ProseMirror keeps these keys from reaching the page.
+      const undoRedo = (which: 'undo' | 'redo') => () => (actions[which](), true);
 
       // The "/" menu, as on the node's line: typing filters, arrows pick, Enter runs, Esc closes.
       const slashItems = () => slashCommands(slashRef?.query ?? '', 'note');

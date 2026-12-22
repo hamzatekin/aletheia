@@ -66,6 +66,37 @@ test('the toolbar above the keyboard indents, outdents and moves while editing',
   await expect(page.getByTestId('mobile-toolbar')).toHaveCount(0);
 });
 
+for (const raw of [false, true]) {
+  test(`the toolbar's undo takes back what was just typed in a note, not the change before it (${raw ? 'Markdown' : 'rendered'} note)`, async ({ page }) => {
+    await page.addInitScript((raw) => localStorage.setItem('aletheia:notes', JSON.stringify({ v: 2, raw, collapsedByDefault: false })), raw);
+    await gotoHome(page);
+    const note = page.locator('[data-editor=note]');
+    const stored = async () => (await nodeByText(page, 'Plant a tree'))?.note;
+    await row(page, 'Plant a tree').locator('.node-content').first().tap();
+    await page.getByTestId('toolbar-indent').tap();
+    await page.getByTestId('toolbar-note').tap();
+    await expect(note).toBeFocused();
+    await page.keyboard.type('in spring');
+
+    await page.getByTestId('toolbar-undo').tap();
+    expect(await outline(page, 'Someday')).toEqual([['Learn to juggle', ['Plant a tree']]]);
+    expect(await stored()).toBe('');
+    // The caret, and with it the keyboard, stays in the note.
+    expect(await focused(page)).toBe('Plant a tree:note');
+    await expect(note).toBeFocused();
+
+    await page.getByTestId('toolbar-redo').tap();
+    expect(await stored()).toBe('in spring');
+    expect(await focused(page)).toBe('Plant a tree:note');
+    await expect(note).toBeFocused();
+
+    // On from there to the change before.
+    await page.getByTestId('toolbar-undo').tap();
+    await page.getByTestId('toolbar-undo').tap();
+    expect(await outline(page, 'Someday')).toEqual(['Learn to juggle', 'Plant a tree']);
+  });
+}
+
 test('the node menu opens as a bottom sheet from the toolbar', async ({ page }) => {
   await gotoHome(page);
   await expect(page.getByTestId('drag-grip').first()).toBeHidden();

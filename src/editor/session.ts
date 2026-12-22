@@ -5,6 +5,7 @@ import type { Engine } from '@/commands';
 import type { Caret } from '@/store/ui-store';
 import { plainText } from './markdown';
 import { getMarkdown, serializeMarkdown, setMarkdown } from './markdown-doc';
+import { flushOpenNotes } from './note-flush';
 import { lineExtensions } from './line-extensions';
 import { OutlinerKeymap, type OutlineKey } from './outliner-keymap';
 import { BOTTOM_BAR_CLEARANCE_PX, TOP_BAR_CLEARANCE_PX } from '@/ui/bars';
@@ -167,8 +168,9 @@ export class EditorSession {
     return { left, right };
   }
 
-  /** Save now if the editor differs from the store. */
+  /** Save now what is being typed: this line if it differs from the store, and any open note. */
   flush(): void {
+    flushOpenNotes();
     this.cancel();
     if (this.nodeId === null) return;
     const md = this.markdown();

@@ -1,6 +1,7 @@
 /**
- * Open note editors save on a short delay. Anything that reads a note while
- * it is being edited (copying it, say) flushes that editor first.
+ * Open note editors save on a short delay. Anything that reads or changes the
+ * tree while a note is being edited saves it first: `EditorSession.flush` does
+ * it for every open note, `flushNote` for one.
  */
 const flushers = new Map<string, () => void>();
 
@@ -15,4 +16,9 @@ export function registerNoteFlush(id: string, flush: () => void): () => void {
 /** Save note `id` now if an editor has it open. */
 export function flushNote(id: string): void {
   flushers.get(id)?.();
+}
+
+/** Save every note an editor has open. */
+export function flushOpenNotes(): void {
+  for (const flush of flushers.values()) flush();
 }

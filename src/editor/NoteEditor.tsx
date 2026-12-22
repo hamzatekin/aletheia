@@ -8,7 +8,7 @@ import { keepCaretAcrossSwitch } from './caret-handoff';
 import { flushNote, registerNoteFlush } from './note-flush';
 import { terminalPasteMarkdown } from '@/io/terminal';
 import { useFlash } from '@/ui/hooks';
-import { afterOutlineGrows, scrollAboveBars } from './session';
+import { afterOutlineGrows, SAVE_DELAY_MS, scrollAboveBars } from './session';
 
 interface Props {
   id: string;
@@ -139,8 +139,10 @@ function RawNoteEditor(props: Props) {
   let known = '';
   /** What the textarea holds right now (the `text` signal lags a write until the next flush). */
   let current = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const save = (id: string, value: string) => {
+    clearTimeout(timer);
     if (value === known) return;
     known = value;
     engine.execute({ type: 'updateNote', id, note: value });
@@ -157,10 +159,13 @@ function RawNoteEditor(props: Props) {
   };
   createEffect(() => text(), measure);
 
-  /** After an edit: the textarea takes the new text, grown to fit, and its end stays on screen while it is typed at. */
+  /** After an edit: saved once typing pauses. The textarea grows to fit, and its end stays on screen while it is typed at. */
   const edited = (box: HTMLTextAreaElement) => {
+    const { id } = props;
     current = box.value;
     setText(current);
+    clearTimeout(timer);
+    timer = setTimeout(() => save(id, current), SAVE_DELAY_MS);
     measure();
     // Growing drops the textarea's own scroll, by which the browser had shown a new last line: show the end.
     if (!box.value.includes('\n', box.selectionEnd)) {
@@ -229,12 +234,8 @@ function RawNoteEditor(props: Props) {
       save(id, '');
       ui.focusNode(id, { kind: 'end' });
     } else if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(e.key)) {
-      // Undo/redo the outline with the note saved; the caret stays in the note if the change was on this item.
       e.preventDefault();
-      save(id, box.value);
       actions[e.key.toLowerCase() === 'y' || e.shiftKey ? 'redo' : 'undo']();
-      const focus = ui.getState().focus;
-      if (focus?.id === id && focus.field !== 'note') ui.focusNode(id, { kind: 'end' }, 'note');
     }
   };
 
