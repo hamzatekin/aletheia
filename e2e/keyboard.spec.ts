@@ -83,6 +83,48 @@ test('arrow keys move between nodes; Left/Right cross node edges', async ({ page
   await expect.poll(() => focused(page)).toBe('Learn to juggle:content');
 });
 
+for (const place of ['line', 'note'] as const) {
+  test(`collapsing the parent of the item being edited moves the caret to the parent (from its ${place})`, async ({ page }) => {
+    const { id } = (await nodeByText(page, 'Plant a tree'))!;
+    await edit(page, 'Plant a tree');
+    if (place === 'note') await page.keyboard.press('Shift+Enter');
+    await expect.poll(() => focused(page)).toBe(`Plant a tree:${place === 'line' ? 'content' : 'note'}`);
+    await page.keyboard.type(place === 'line' ? ' soon' : 'soon');
+    await row(page, 'Someday').hover();
+    await row(page, 'Someday').getByRole('button', { name: 'Collapse', exact: true }).click();
+    await expect.poll(() => focused(page)).toBe('Someday:content');
+    await expect(page.locator('.ProseMirror')).toBeFocused();
+    // The typing is saved, and the keyboard goes on working from the parent.
+    const typed = await page.evaluate((id) => {
+      const n = (window as any).__aletheia.engine.tree.get(id);
+      return [n.content, n.note];
+    }, id);
+    expect(typed).toEqual(place === 'line' ? ['Plant a tree soon', ''] : ['Plant a tree', 'soon']);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowUp');
+    expect(await page.evaluate(() => (window as any).__aletheia.ui.getState().selection?.ids.size)).toBe(1);
+  });
+}
+
+test('collapsing a parent leaves the caret alone when it is not inside', async ({ page }) => {
+  await edit(page, 'Projects');
+  await row(page, 'Someday').hover();
+  await row(page, 'Someday').getByRole('button', { name: 'Collapse', exact: true }).click();
+  await expect(row(page, 'Plant a tree')).toHaveCount(0);
+  expect(await focused(page)).toBe('Projects:content');
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+});
+
+test('closing a parent during a search moves the caret to it from the item being edited', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.getByTestId('filter-input').fill('Plant');
+  await edit(page, 'Plant a tree');
+  await row(page, 'Someday').hover();
+  await row(page, 'Someday').getByRole('button', { name: 'Collapse', exact: true }).click();
+  await expect.poll(() => focused(page)).toBe('Someday:content');
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+});
+
 test('Shift+Enter edits the note; Escape returns to the content', async ({ page }) => {
   await edit(page, 'Plant a tree');
   await page.keyboard.press('Shift+Enter');
@@ -300,6 +342,16 @@ test('a note starts right under its node, and opening or leaving it moves nothin
   });
   const plant = row(page, 'Plant a tree');
   const viewNote = plant.locator('.node-note');
+  // The long note went in above this row, and the page scrolls to follow a few frames later: measure once that is over.
+  await plant.evaluate(async (el) => {
+    let top = NaN;
+    for (let still = 0; still < 10; ) {
+      await new Promise(requestAnimationFrame);
+      const now = el.getBoundingClientRect().top;
+      still = now === top ? still + 1 : 0;
+      top = now;
+    }
+  });
   const before = (await viewNote.boundingBox())!;
   const header = (await plant.locator('.note-header').boundingBox())!;
   // The note's card starts right under its node's text, with the icons inside

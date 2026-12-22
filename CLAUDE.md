@@ -74,7 +74,8 @@ src/agent/            Ask AI: one chat for the app (sparkle button, right panel)
                       delete) as one batch with its own Undo; questions start from the row you're on;
                       a personal assistant with a memory: rows under the "AI memory" row (memory.ts)
 src/help/             tutorial dialog; its text is data in tutorial-content.ts (lists every shortcut)
-src/app/              bootstrap, engine context, routing.ts (appPath, navigate, Back/Forward), /share and /capture
+src/app/              bootstrap, engine context, routing.ts (appPath, navigate, Back/Forward), last-typing.ts (typing kept
+                      when the page closes before the database has it), /share and /capture
                       (share target, Add to Inbox), /p/:id pages, sandbox
 worker/               Cloudflare Worker: only /api/* runs it; sync API on D1 (sync.ts), AI proxy (ai.ts: the relay's
                       /v1/complete, or its /v1/chat session endpoint when the app sends `session`;
@@ -106,6 +107,8 @@ stryker.config.mjs    mutation testing scope and thresholds
 The editor is one Tiptap instance (`EditorSession`) that moves to whichever
 row is focused. Call `session.flush()` before anything that reads or changes
 the tree while a row may be mid-edit; the existing actions show the pattern.
+It saves an open note too. While there is unsaved typing, the line editor and
+both note editors keep it when the item changes from outside (another tab).
 
 ## Recipes
 

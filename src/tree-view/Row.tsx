@@ -80,7 +80,7 @@ export function Row(props: Props) {
   // While searching, the search decides what is open; toggling changes only the search, not the outline.
   const collapsed = () => (props.filterOpen === undefined ? (node()?.collapsed ?? false) : !props.filterOpen);
   const toggle = () => {
-    if (props.filterOpen === undefined) engine.execute({ type: 'toggleCollapse', id: props.id });
+    if (props.filterOpen === undefined) actions.toggleCollapsed(props.id);
     else actions.toggleFilterRow(props.id);
   };
 

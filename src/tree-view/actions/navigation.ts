@@ -36,14 +36,13 @@ export function navigationActions(ctx: ActionContext) {
     const commands = setAllCollapsedCommands(tree, underId, collapsed, includeSelf);
     if (commands.length === 0) return;
     engine.batch(commands, collapsed ? 'collapseAll' : 'expandAll');
-    // A focused node that just got hidden hands the caret to the ancestor that hides it.
-    const focus = ui.getState().focus;
-    if (!collapsed || !focus || focus.id === rootId()) return;
-    const visible = new Set(ctx.rowsNow().map((r) => r.id));
-    if (visible.has(focus.id)) return;
-    const holder = ancestorIds(tree, focus.id).find((a) => visible.has(a));
-    if (holder) ui.focusNode(holder, { kind: 'end' });
-    else ui.blur();
+    if (collapsed) ctx.keepCaretVisible();
+  };
+
+  const toggleCollapsed = (id: string) => {
+    session.flush();
+    engine.execute({ type: 'toggleCollapse', id });
+    ctx.keepCaretVisible();
   };
 
   const toggleAll = () => {
@@ -85,7 +84,7 @@ export function navigationActions(ctx: ActionContext) {
     flush();
   };
 
-  return { focusPrev, focusNext, createFirst, zoomOut, setAllCollapsed, toggleAll, undoRedo, revealNode, quickAdd };
+  return { focusPrev, focusNext, createFirst, zoomOut, setAllCollapsed, toggleCollapsed, toggleAll, undoRedo, revealNode, quickAdd };
 }
 
 export type NavigationActions = ReturnType<typeof navigationActions>;

@@ -7,6 +7,7 @@ import { httpComplete, httpStep, httpTranscribe } from './ai/client';
 import { registerAiSlashCommands } from './ai/slash-commands';
 import { createAiService } from './ai/service';
 import { bootstrap } from './app/bootstrap';
+import { createLastTyping } from './app/last-typing';
 import { inSandbox, mainSyncKey, sandboxDb } from './app/sandbox';
 import { watchNavigations } from './app/routing';
 import { nameAllFromNotes, watchNameFromNote } from './editor/first-line';
@@ -46,12 +47,19 @@ const sync = inSandbox
       // Save the line or note being typed before a pulled change to it lands, so the typing is not lost.
       beforeApply: () => session.flush(),
     });
+// Reloading, closing the page or switching apps can come before a pause in typing saves it.
+// Ahead of watchBrowser's listener, which uploads what is saved when the app is hidden.
+const lastTyping = createLastTyping(engine, inSandbox ? 'aletheia:sandbox-typing' : 'aletheia:typing');
+document.addEventListener('visibilitychange', () => session.flush());
+window.addEventListener('pagehide', () => lastTyping.save(() => session.flush()));
 if (sync) {
   await sync.start();
   sync.setPendingJoin(takeKeyFromLocation());
   watchBrowser(sync);
 }
-connectTabs(engine, sync ?? null, inSandbox ? { channel: 'aletheia-sandbox-tabs' } : {});
+connectTabs(engine, sync ?? null, { lastTyping, ...(inSandbox ? { channel: 'aletheia-sandbox-tabs' } : {}) });
+// With sync started and the other tabs listening, so both hear of it.
+void lastTyping.restore();
 // An item typed as one block takes its first line as its name when the caret leaves it
 // (or, if the app was closed while in it, on the next start).
 watchNameFromNote(engine, ui, session);

@@ -32,7 +32,10 @@ export function filterActions(ctx: ActionContext) {
 
   const toggleFilterRow = (id: string) => {
     const filter = ui.getState().filter;
-    if (filter) ui.setFilter(toggledFilter(tree, rootId(), filter, id, hideCompleted()));
+    if (!filter) return;
+    session.flush();
+    ui.setFilter(toggledFilter(tree, rootId(), filter, id, hideCompleted()));
+    ctx.keepCaretVisible();
   };
 
   return { openFilter, closeFilter, toggleFilterRow };

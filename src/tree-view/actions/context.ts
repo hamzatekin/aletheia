@@ -1,6 +1,6 @@
 import type { Command, Engine, Outcome } from '@/commands';
 import type { EditorSession } from '@/editor/session';
-import type { TreeReader } from '@/model';
+import { ancestorIds, type TreeReader } from '@/model';
 import { pageRows, type FilteredRow } from '@/search/filter';
 import type { SettingsStore } from '@/store/settings-store';
 import type { UiStore } from '@/store/ui-store';
@@ -33,6 +33,8 @@ export interface ActionContext extends ActionDeps {
   applyFocus(outcome: Outcome | null): boolean;
   /** Select the rows from `anchor` to `head`, as they are on screen. */
   selectRange(anchor: string, head: string): void;
+  /** After collapsing: a caret in a row that is now hidden moves to the row that hides it. */
+  keepCaretVisible(): void;
   /** Expand the collapsed nodes among `ids` in one undo step. */
   expandCollapsed(ids: readonly string[]): void;
 }
@@ -76,6 +78,15 @@ export function createActionContext(deps: ActionDeps): ActionContext {
       if (a < 0 || h < 0) return ui.setSelection(null);
       const ids = new Set(rows.slice(Math.min(a, h), Math.max(a, h) + 1));
       ui.setSelection({ anchor, head, ids });
+    },
+    keepCaretVisible() {
+      const { focus } = ui.getState();
+      if (!focus || focus.id === rootId()) return;
+      const visible = new Set(rowsNow().map((r) => r.id));
+      if (visible.has(focus.id)) return;
+      const holder = ancestorIds(tree, focus.id).find((a) => visible.has(a));
+      if (holder) ui.focusNode(holder, { kind: 'end' });
+      else ui.blur();
     },
     expandCollapsed(ids) {
       const closed = ids.filter((id) => tree.get(id)?.collapsed);

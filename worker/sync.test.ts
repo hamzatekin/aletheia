@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createLastTyping } from '@/app/last-typing';
 import { createEngine, type Engine } from '@/commands';
 import { newId, type Node } from '@/model';
 import { MemoryRepository } from '@/persistence';
+import { REMOTE_OP } from '@/persistence/repository';
 import { createTreeStore } from '@/store/tree-store';
 import { createClock } from '@/sync/clock';
 import { httpSyncApi, SyncServerError, SyncService, type SyncApi, type SyncServiceOptions } from '@/sync/service';
@@ -490,6 +492,39 @@ describe('robustness', () => {
     expect(b.shape()).toEqual(['B was typing this']);
     await syncBoth(a, b);
     expect(a.shape()).toEqual(['B was typing this']);
+  });
+
+  it('typing put back after a restart does not beat an edit made on another device since', async () => {
+    const phone = device(1_000_000);
+    const x = phone.create('X');
+    const y = phone.create('Y');
+    const key = await phone.sync.enable();
+    const desktop = device(2_000_000);
+    await desktop.sync.join(key, 'replace');
+    // The phone app closes while both are being typed in, and its database misses it.
+    const kept = new Map<string, string>();
+    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } as Storage;
+    const onDisk = [x, y].map((id) => phone.engine.tree.get(id)!);
+    createLastTyping(phone.engine, 'typing', () => storage).save(() => {
+      phone.engine.execute({ type: 'updateContent', id: x, content: 'X on the phone' });
+      phone.engine.execute({ type: 'updateContent', id: y, content: 'Y on the phone' });
+    });
+    await phone.engine.flush();
+    await phone.repo.commit({ upserts: onDisk, removals: [], operation: { id: newId(), type: REMOTE_OP, input: null, changes: [], timestamp: 1 } });
+    await phone.repo.clearOutbox();
+    // Later, X is rewritten on the desktop. Later still, the phone starts again.
+    desktop.engine.execute({ type: 'updateContent', id: x, content: 'X on the desktop' });
+    await desktop.sync.sync();
+    const again = device(3_000_000, phone.repo);
+    await again.engine.load();
+    await again.sync.start();
+    expect(again.shape()).toEqual(['X', 'Y']);
+    await createLastTyping(again.engine, 'typing', () => storage).restore();
+    await syncBoth(again, desktop);
+    expect([again.shape(), desktop.shape()]).toEqual([
+      ['X on the desktop', 'Y on the phone'],
+      ['X on the desktop', 'Y on the phone'],
+    ]);
   });
 
   it('turning sync off keeps the key, so it can be turned back on', async () => {

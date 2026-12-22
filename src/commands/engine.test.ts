@@ -298,6 +298,13 @@ describe('engine: details', () => {
     expect((await f.repo.loadAllNodes()).find((n) => n.id === fresh.id)).toEqual(fresh);
   });
 
+  it('applyExternal dates the change now, or when it was made if told', () => {
+    const f = fixture(['A']);
+    const a = f.node('A');
+    expect(f.engine.applyExternal([{ ...a, content: 'A2' }], 'pull')!.timestamp).toBe(1_002_000);
+    expect(f.engine.applyExternal([{ ...a, content: 'A3' }], 'pull', 7)!.timestamp).toBe(7);
+  });
+
   it('sees a change in any synced field as a difference', () => {
     const f = fixture(['A']);
     const a = f.node('A');

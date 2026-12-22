@@ -46,9 +46,10 @@ export interface Engine {
   /**
    * Write node versions that came from outside this device's commands (sync
    * pulls, tree repairs). Not undoable. Nodes identical to the current ones
-   * are skipped; returns the operation, or null when nothing changed.
+   * are skipped; returns the operation, or null when nothing changed. `at` is
+   * when the change was made, if not now: sync lets the newest change win.
    */
-  applyExternal(nodes: readonly Node[], type: string): Operation | null;
+  applyExternal(nodes: readonly Node[], type: string, at?: number): Operation | null;
   /**
    * Show node versions another tab already wrote to disk: updates the store
    * and tells listeners (as a `PEER_OP` operation) but writes nothing. `null`
@@ -231,7 +232,7 @@ export function createEngine(opts: EngineOptions): Engine {
       for (const l of replaceListeners) l();
     },
 
-    applyExternal(nodes, type) {
+    applyExternal(nodes, type, at = now()) {
       const changes: NodeChange[] = [];
       for (const after of nodes) {
         const before = tree.get(after.id) ?? null;
@@ -239,7 +240,7 @@ export function createEngine(opts: EngineOptions): Engine {
         changes.push({ id: after.id, before, after });
       }
       if (changes.length === 0) return null;
-      const op: Operation = { id: newId(), type, input: null, changes, timestamp: now() };
+      const op: Operation = { id: newId(), type, input: null, changes, timestamp: at };
       commit(op);
       return op;
     },

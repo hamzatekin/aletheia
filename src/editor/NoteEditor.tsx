@@ -139,11 +139,29 @@ function RawNoteEditor(props: Props) {
   let known = '';
   /** What the textarea holds right now (the `text` signal lags a write until the next flush). */
   let current = '';
+  /** Runs while there is typing not saved yet. */
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The stored note changed from outside (another tab) while there was unsaved typing, which stays. */
+  let missed = false;
+
+  const show = (stored: string) => {
+    known = stored;
+    current = stored;
+    missed = false;
+    setText(stored);
+    // Now, not with the signal: a save before the next flush reads the textarea.
+    el!.value = stored;
+  };
 
   const save = (id: string, value: string) => {
     clearTimeout(timer);
-    if (value === known) return;
+    timer = undefined;
+    if (value === known) {
+      // What was typed was taken back again: show the change it held off.
+      if (missed) show(engine.tree.get(id)?.note ?? '');
+      return;
+    }
+    missed = false;
     known = value;
     engine.execute({ type: 'updateNote', id, note: value });
   };
@@ -182,11 +200,7 @@ function RawNoteEditor(props: Props) {
     (id) => {
       const box = el!;
       // As stored now; the effect below follows later changes.
-      const stored = engine.tree.get(id)?.note ?? '';
-      known = stored;
-      current = stored;
-      setText(stored);
-      box.value = stored;
+      show(engine.tree.get(id)?.note ?? '');
       measure();
       // Never scroll the page to show the note: it is already on screen where
       // it was clicked or opened.
@@ -202,17 +216,15 @@ function RawNoteEditor(props: Props) {
     },
   );
 
-  // External change (undo/redo). On `node` too: an undo right after typing
+  // External change (undo/redo, another device or tab). On `node` too: an undo right after typing
   // saves and reverts in one render, so the note looks unchanged.
   createEffect(
     () => node(),
     (n) => {
       const stored = n?.note ?? '';
-      if (stored !== known) {
-        known = stored;
-        current = stored;
-        setText(stored);
-      }
+      if (stored === known) return;
+      if (timer !== undefined) missed = true;
+      else show(stored);
     },
   );
 

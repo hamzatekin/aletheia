@@ -1,6 +1,7 @@
 import type { Engine } from '@/commands';
 import type { Node } from '@/model';
 import { PEER_OP, REMOTE_OP } from '@/persistence/repository';
+import type { LastTyping } from '@/app/last-typing';
 import type { SyncService } from './service';
 
 type Message =
@@ -14,6 +15,8 @@ type Message =
 export interface TabsOptions {
   /** Tabs on the same channel share one database. Default: the real notes'. */
   channel?: string;
+  /** What a tab was typing when it closed, for the tabs still open to save. */
+  lastTyping?: LastTyping;
 }
 
 /**
@@ -61,7 +64,19 @@ export function connectTabs(engine: Engine, sync: SyncService | null, opts: Tabs
     }
   };
 
+  // One at a time: a re-read that began before typing was put back would show the text without it.
+  let refreshing = Promise.resolve();
+  const refresh = () => {
+    refreshing = refreshing
+      .then(() => engine.reload())
+      .then(() => opts.lastTyping?.restore())
+      .catch((error: unknown) => console.error('reading the notes again failed', error));
+  };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void engine.reload();
+    if (document.visibilityState === 'visible') refresh();
+  });
+  // Another tab closed while typing. This one shows it already, but the disk may have missed it.
+  window.addEventListener('storage', (e) => {
+    if (opts.lastTyping && e.key === opts.lastTyping.key && e.newValue !== null) refresh();
   });
 }

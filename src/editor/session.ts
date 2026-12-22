@@ -77,7 +77,10 @@ export class EditorSession {
    * count as an edit.
    */
   private loaded = '';
+  /** Runs while there is typing not saved yet. */
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** The store's text changed from outside (another tab) while there was unsaved typing, which stays. */
+  private missed = false;
   private mounted = false;
   /** Multi-line paste and copied nodes go to the outline (one node per line). */
   pasteHandler: ((text: string, json: string | null) => boolean) | null = null;
@@ -90,7 +93,9 @@ export class EditorSession {
       const change = op.changes.find((c) => c.id === this.nodeId);
       if (!change) return;
       const content = change.after?.content;
-      if (content !== undefined && content !== this.known) this.load(this.nodeId, content);
+      if (content === undefined || content === this.known) return;
+      if (this.timer !== null) this.missed = true;
+      else this.load(this.nodeId, content);
     });
     this.editor = new Editor({
       element: null,
@@ -152,6 +157,7 @@ export class EditorSession {
     this.cancel();
     setMarkdown(this.editor, content); // emits no update, so this schedules no save
     this.nodeId = id;
+    this.missed = false;
     this.known = content;
     this.loaded = this.markdown();
   }
@@ -174,7 +180,12 @@ export class EditorSession {
     this.cancel();
     if (this.nodeId === null) return;
     const md = this.markdown();
-    if (md === this.loaded) return;
+    if (md === this.loaded) {
+      // What was typed was taken back again: show the change it held off.
+      if (this.missed) this.load(this.nodeId, this.engine.tree.get(this.nodeId)?.content ?? '');
+      return;
+    }
+    this.missed = false;
     this.known = md;
     this.loaded = md;
     this.engine.execute({ type: 'updateContent', id: this.nodeId, content: md });
@@ -183,6 +194,7 @@ export class EditorSession {
   /** Forget unsaved edits (used when a split replaces the content anyway). */
   discard(): void {
     this.cancel();
+    this.missed = false;
     this.known = this.markdown();
     this.loaded = this.known;
   }

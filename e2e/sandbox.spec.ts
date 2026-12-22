@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoHome, openNodeMenu, outline, row } from './helpers';
+import { gotoHome, nodeByText, openNodeMenu, outline, row } from './helpers';
 
 /** Open the sandbox the way the user does: Settings → Open sandbox. */
 async function openSandbox(page: Page): Promise<void> {
@@ -105,4 +105,24 @@ test('typing in the sandbox leaves a tab of the notes open beside it alone', asy
   // Tabs of one database pass each saved change along at once; give a stray message time to land.
   await page.waitForTimeout(300);
   expect(await outline(page)).toEqual(notes);
+});
+
+test('Copy link copies a link to the item, which in the sandbox stays in the sandbox', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copied = async (text: string) => {
+    await openNodeMenu(page, text);
+    await page.getByTestId('node-menu-link').click();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const origin = new URL(page.url()).origin;
+  const note = (await nodeByText(page, 'Plant a tree'))!;
+  expect(await copied('Plant a tree')).toBe(`${origin}/n/${note.id}`);
+
+  await openSandbox(page);
+  await addFirstItem(page, 'Experiment');
+  const item = (await nodeByText(page, 'Experiment'))!;
+  const link = await copied('Experiment');
+  expect(link).toBe(`${origin}/sandbox/n/${item.id}`);
+  await page.goto(link);
+  await expect(page.locator('header[data-title] .page-title')).toHaveText('Experiment');
 });

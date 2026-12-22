@@ -33,3 +33,33 @@ test('a note typed as Markdown is saved while you type, so a reload keeps it', a
   await reloadApp(page);
   expect(await note()).toBe('- in *spring* or fall');
 });
+
+for (const place of ['line', 'rendered note', 'Markdown note'] as const) {
+  test(`a reload right after typing keeps it (${place})`, async ({ page }) => {
+    await page.addInitScript((raw) => localStorage.setItem('aletheia:notes', JSON.stringify({ v: 2, raw, collapsedByDefault: false })), place === 'Markdown note');
+    await gotoHome(page);
+    await edit(page, 'Plant a tree');
+    if (place !== 'line') {
+      await page.keyboard.press('Shift+Enter');
+      await expect(page.locator('[data-editor=note]')).toBeFocused();
+    }
+    await page.keyboard.type(place === 'line' ? ' soon' : 'soon');
+    await reloadApp(page);
+    const saved = await page.evaluate(() => {
+      const n = [...(window as any).__aletheia.engine.tree.all()].find((n: any) => n.content.startsWith('Plant a tree'));
+      return [n.content, n.note];
+    });
+    expect(saved).toEqual(place === 'line' ? ['Plant a tree soon', ''] : ['Plant a tree', 'soon']);
+  });
+}
+
+test('the app opens and saves in a browser without localStorage', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get: () => null }));
+  await gotoHome(page, { collapsedNotes: true });
+  await edit(page, 'Plant a tree');
+  await page.keyboard.type(' soon');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (window as any).__aletheia.engine.flush());
+  await reloadApp(page);
+  expect(await outline(page, 'Someday')).toEqual(['Learn to juggle', 'Plant a tree soon']);
+});

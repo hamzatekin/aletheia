@@ -28,6 +28,8 @@ export interface OutlineActions {
   redo(): void;
   /** Collapse or expand every parent under `underId` (null: the whole page), with `underId` itself if asked. */
   setAllCollapsed(underId: string | null, collapsed: boolean, includeSelf?: boolean): void;
+  /** Collapse or expand one row (its arrow). */
+  toggleCollapsed(id: string): void;
   /** Collapse everything on the page if anything is open, else expand everything. */
   toggleAll(): void;
   /** Show the in-place search bar and put the caret in it. */
@@ -83,6 +85,7 @@ export function createOutlineActions(deps: ActionDeps): OutlineActions {
     focusNext: navigation.focusNext,
     createFirst: navigation.createFirst,
     setAllCollapsed: navigation.setAllCollapsed,
+    toggleCollapsed: navigation.toggleCollapsed,
     toggleAll: navigation.toggleAll,
     revealNode: navigation.revealNode,
     quickAdd: navigation.quickAdd,

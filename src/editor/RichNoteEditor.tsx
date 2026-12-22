@@ -36,6 +36,10 @@ export function RichNoteEditor(props: { id: string }) {
   let editorRef: Editor | null = null;
   /** Note text last synchronised with the store. */
   let known = '';
+  /** Runs while there is typing not saved yet. */
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  /** The stored note changed from outside (another tab) while there was unsaved typing, which stays. */
+  let missed = false;
   /**
    * The editor's own serialization of `known`: loading normalises some
    * Markdown (list markers, spacing), and that alone must not count as an edit.
@@ -47,6 +51,8 @@ export function RichNoteEditor(props: { id: string }) {
   let loadedDoc: PMNode | null = null;
   /** Show `note` in the editor and remember how it reads there. */
   const load = (editor: Editor, note: string) => {
+    known = note;
+    missed = false;
     setMarkdown(editor, note);
     source = loadedNote(editor, note);
     loaded = noteMarkdown(editor, source);
@@ -67,8 +73,7 @@ export function RichNoteEditor(props: { id: string }) {
     createMemo(() => props.id),
     (id) => {
       // As stored now; the effect below follows later changes.
-      known = engine.tree.get(id)?.note ?? '';
-      let timer: ReturnType<typeof setTimeout> | null = null;
+      const stored = () => engine.tree.get(id)?.note ?? '';
       const save = () => {
         if (timer) clearTimeout(timer);
         timer = null;
@@ -76,7 +81,12 @@ export function RichNoteEditor(props: { id: string }) {
         if (editor.state.doc === loadedDoc) return;
         loadedDoc = editor.state.doc;
         const md = noteMarkdown(editor, source);
-        if (md === loaded) return;
+        if (md === loaded) {
+          // What was typed was taken back again: show the change it held off.
+          if (missed) load(editor, stored());
+          return;
+        }
+        missed = false;
         loaded = md;
         known = md;
         engine.execute({ type: 'updateNote', id, note: md });
@@ -213,7 +223,7 @@ export function RichNoteEditor(props: { id: string }) {
           save();
         },
       });
-      load(editor, known);
+      load(editor, stored());
       editorRef = editor;
       // The caret goes where the note was clicked (or where it was before a
       // mode switch), else at the end. The page never jumps to show the note:
@@ -244,7 +254,7 @@ export function RichNoteEditor(props: { id: string }) {
     },
   );
 
-  // External change (undo/redo): show the stored note. On `node` too: an undo
+  // External change (undo/redo, another device or tab): show the stored note. On `node` too: an undo
   // right after typing saves and reverts in one render, so the note looks unchanged.
   createEffect(
     () => node(),
@@ -252,8 +262,8 @@ export function RichNoteEditor(props: { id: string }) {
       const stored = n?.note ?? '';
       const editor = editorRef;
       if (!editor || stored === known) return;
-      known = stored;
-      load(editor, stored);
+      if (timer) missed = true;
+      else load(editor, stored);
     },
   );
 

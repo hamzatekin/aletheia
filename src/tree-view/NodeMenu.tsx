@@ -1,5 +1,6 @@
 import { createEffect, createMemo, For, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';
+import { appPath } from '@/app/routing';
 import { moveDownCommand, moveUpCommand, type Command } from '@/commands';
 import { importItems } from '@/io';
 import { subtreeItems } from '@/io/export';
@@ -126,7 +127,7 @@ export function NodeMenu(props: { id: string; hasChildren: boolean; sheet?: bool
       {
         id: 'link',
         label: 'Copy link',
-        run: () => void navigator.clipboard?.writeText(`${location.origin}/n/${id}`).catch(() => {}),
+        run: () => void navigator.clipboard?.writeText(location.origin + appPath(`/n/${id}`)).catch(() => {}),
       },
       {
         id: 'delete',
