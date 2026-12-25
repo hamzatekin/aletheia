@@ -2,8 +2,6 @@
 // (mutants) to the code below and runs the unit tests against each one; a
 // mutant that no test notices "survives" and points at a missing assertion.
 // The scope is the pure logic, where a unit test can pin behavior down.
-// `pnpm mutate` first fixes the Vitest runner for Vitest 5 (patches/stryker-runner.mjs),
-// which matches test names as "suite > test"; unfixed, every mutant runs zero tests and survives.
 import { availableParallelism } from 'node:os';
 
 export default {
@@ -43,9 +41,5 @@ export default {
   incremental: true,
   incrementalFile: 'reports/stryker-incremental.json',
   tempDirName: '.stryker-tmp',
-  // Stryker rewrites tsconfig references with the TypeScript JS API, which
-  // TypeScript 7 no longer ships. The sandbox is a full copy of the project,
-  // so nothing needs rewriting; an empty name skips that step.
-  tsconfigFile: '',
   thresholds: { high: 90, low: 80, break: 85 },
 };

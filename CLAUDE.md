@@ -86,7 +86,6 @@ worker/               Cloudflare Worker: only /api/* runs it; sync API on D1 (sy
 pwa/                  service worker and the Vite plugin that builds it
 e2e/                  Playwright specs; helpers.ts drives the app via window.__aletheia
 .claude/              cloud session hook (installs deps, sets CHROMIUM_PATH)
-patches/              fix for Stryker's Vitest runner, applied by `pnpm mutate` (see Gotchas)
 stryker.config.mjs    mutation testing scope and thresholds
 ```
 
@@ -194,7 +193,7 @@ don't.
   checks that some test fails each time. A surviving mutant is a behavior no
   test pins down. After changing code in that scope, run it and kill new
   survivors with tests. Runs are incremental (only what changed is retested,
-  under a minute); a full run (`pnpm mutate --force`) takes about ten
+  under a minute); a full run (`pnpm mutate --force`) takes about three
   minutes, and is the one to quote a score from, since incremental runs can
   keep stale results for module-level constants. The run
   fails below the `break` threshold (85%); don't lower it. Don't add
@@ -230,21 +229,22 @@ don't.
   `capture.spec.ts` checks this). Don't add a view transition, timer or
   passive effect on that path. A page opened with no tap (the app icon's
   shortcut) can't open the keyboard.
-- `pnpm build` prints two harmless warnings: Lightning CSS doesn't know
-  `::highlight(search)` (the CSS Custom Highlight API, used by Ctrl+F), and the
-  main chunk is over 500 kB.
-- `@stryker-mutator/vitest-runner` 10.0.0 needs a fix for Vitest 5, which
-  matches test names as "suite > test"; without it every mutant runs zero
-  tests and "survives". `pnpm mutate` applies it first
-  (`patches/stryker-runner.mjs` edits node_modules). When upgrading the
-  runner, drop it if the new version handles this (a report where nearly
-  everything survives with 0 tests means it doesn't).
+- `pnpm build` prints one harmless warning: the main chunk is over 500 kB.
+- `prosemirror-view` is held at 1.42.6 by `pnpm.overrides` in `package.json`.
+  1.43 moved mouse and touch selection from the browser into the library and
+  1.44 changed where a click lands. From 1.44 (checked up to 1.45.0) two e2e
+  tests fail: "from the gap beside a table…" (`e2e/github-markdown.spec.ts`;
+  Home within 200 ms of the click that focuses the editor is undone) and
+  "Claude Code output pasted into a WorkFlowy code block…"
+  (`e2e/import.spec.ts`; a click between a wrapped cell's two lines lands on
+  the first line, not the last). To drop the hold, remove the override, run
+  `pnpm install` and get those two passing; try a real phone as well.
 - Don't add a `pnpm-workspace.yaml` or `pnpm patch`/`patchedDependencies`.
   Cloudflare's build installs with an older pnpm that rejects a workspace
   file without `packages` and pnpm 10's patch hashes, and production
   deploys then fail at `pnpm install`.
-- Stryker can't use TypeScript 7's tsconfig API, so `tsconfigFile` is empty
-  in `stryker.config.mjs`; there is no TypeScript checker plugin either.
+- Stryker runs without its TypeScript checker plugin, which could not use
+  TypeScript 7 when last tried (Stryker 10.0).
 - The e2e tests "a tap outside the menu only closes it" (`e2e/mobile.spec.ts`)
   and "the sandbox starts blank and keeps its items apart from the notes"
   (`e2e/sandbox.spec.ts`) sometimes fail when the whole suite runs in
